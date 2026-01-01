@@ -1,0 +1,22 @@
+name: Sync Repo to Lambda
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Required for OIDC
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Lambda
+        uses: aws-actions/aws-lambda-deploy@v2 # The 2026 official action
+        with:
+          function-name: YourLambdaFunctionName
+          code-artifacts-dir: . # Links your entire repo root
+          handler: backend.lambda_functions.agent_core.handler.lambda_handler
+          runtime: python3.11

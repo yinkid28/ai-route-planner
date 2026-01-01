@@ -1,0 +1,13 @@
+# --- Core AI SDK ---
+google-genai>=1.0.0       # Mandatory for Gemini 3 Flash & Thought Signatures
+
+# --- Logic & Validation ---
+pydantic>=2.10.0          # Handles the .model_dump() logic in agent.py
+python-dotenv>=1.0.1      # Loads your GEMINI_API_KEY from .env
+
+# --- Tooling & Utilities ---
+requests>=2.32.0          # Standard for external tool API calls
+httpx>=0.27.0             # Async-capable HTTP client used by the GenAI SDK
+
+# --- Production & Logging ---
+python-json-logger>=2.0.7 # For the structured logging in shared/logger.py
