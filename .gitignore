@@ -10,7 +10,7 @@ lerna-debug.log*
 .venv/
 env/
 .env
-python/
+python-layer/
 
 # Python
 __pycache__/
