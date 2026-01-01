@@ -27,21 +27,20 @@ jobs:
 
       - name: Build and Package
         run: |
-          # 1. Create a clean distribution directory
+          # 1. Create a distribution folder
           mkdir dist
           
-          # 2. Copy the ENTIRE backend folder into dist (preserving the name 'backend')
+          # 2. Copy your backend folder into dist
           cp -r backend dist/
           
-          # 3. Install requirements into the dist/backend folder 
-          # This makes sure libraries are accessible via 'import backend...'
-          pip install -r backend/requirements.txt -t dist/backend/
+          # 3. Install requirements into the ROOT of dist
+          # Using --no-cache-dir saves space to prevent Lambda size limits
+          pip install -r backend/requirements.txt -t dist/ --no-cache-dir
 
       - name: Deploy to Lambda
         uses: appleboy/lambda-action@v0.2.0
         with:
           aws_region: us-east-1
           function_name: TravelAgentCore
-          # We point to 'dist' which now contains the 'backend' folder
           source: dist/
           handler: backend.lambda_functions.agent_core.handler.lambda_handler
