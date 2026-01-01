@@ -1,4 +1,4 @@
-name: Sync Repo to Lambda
+name: Deploy to AWS Lambda
 on:
   push:
     branches: [ main ]
@@ -6,17 +6,29 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    permissions:
-      id-token: write # Required for OIDC
-      contents: read
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Deploy to Lambda
-        uses: aws-actions/aws-lambda-deploy@v2 # The 2026 official action
+      - name: Set up Python
+        uses: actions/setup-python@v4
         with:
-          function-name: YourLambdaFunctionName
-          code-artifacts-dir: . # Links your entire repo root
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        # This installs your libraries into the 'dist' folder for AWS
+        run: |
+          mkdir dist
+          cp -r backend/* dist/
+          pip install -r backend/requirements.txt -t dist/
+
+      - name: AWS Lambda Deploy
+        # We are using the stable v0.2.0 of the appleboy action which is very reliable
+        uses: appleboy/lambda-action@v0.2.0
+        with:
+          aws_access_key_id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws_secret_access_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws_region: us-east-1 # MAKE SURE THIS MATCHES YOUR AWS REGION
+          function_name: TravelAgentCore # MAKE SURE THIS MATCHES YOUR LAMBDA NAME
+          source: dist/
           handler: backend.lambda_functions.agent_core.handler.lambda_handler
-          runtime: python3.11
