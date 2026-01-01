@@ -6,6 +6,18 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+# Environments
+.venv/
+env/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Eval Results (Keep only final)
+evaluation/results/iteration_1/
+
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 

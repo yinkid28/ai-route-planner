@@ -1,59 +1,74 @@
 import os
-from dotenv import load_dotenv
-load_dotenv()
-import googlemaps
+import requests
+import json
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv()
 
 class DirectionsManager:
     """
-    Handles multi-stop routing and traffic-aware travel times.
-    Targets: 90% Parameter Accuracy & 8s Latency.
+    Handles global routing using the high-performance Routes API v2.
+    Replaces the legacy 'googlemaps' client for 2026 standards.
     """
     def __init__(self):
-        # Uses the verified key from your .env / Environment Variables
-        self.client = googlemaps.Client(key=os.getenv("GOOGLE_MAPS_API_KEY"))
+        self.api_key = os.getenv("GOOGLE_MAPS_API_KEY")
+        self.endpoint = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-    def get_route(self, origin, destination, waypoints=None):
+    def get_route(self, origin, destination, waypoints=None, mode="DRIVE", units="METRIC"):
         """
-        Retrieves real-time traffic data for Lagos. 
-        Supports the 'Why it took longer' feature.
+        Calculates routes with traffic-aware ETAs globally.
         """
+        if not self.api_key:
+            return {"error": "Google Maps API Key missing."}
+
+        # 1. Prepare Request Body
+        payload = {
+            "origin": {"address": origin},
+            "destination": {"address": destination},
+            "travelMode": mode.upper(),
+            "routingPreference": "TRAFFIC_AWARE",
+            "computeAlternativeRoutes": False,
+            "units": units.upper(),
+            "languageCode": "en-US"
+        }
+
+        # Handle Intermediate Waypoints
+        if waypoints:
+            payload["intermediates"] = [{"address": w} for w in waypoints]
+
+        # 2. Set Field Mask (Crucial for cost and speed)
+        # We only request the fields we actually use
+        headers = {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": self.api_key,
+            "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.legs.duration,routes.legs.distanceMeters,routes.legs.startLocation,routes.legs.endLocation"
+        }
+
         try:
-            now = datetime.now()
-            
-            # Fetching the route
-            result = self.client.directions(
-                origin,
-                destination,
-                waypoints=waypoints,
-                mode="driving",
-                departure_time=now,
-                traffic_model="best_guess",
-                optimize_waypoints=True
-            )
+            response = requests.post(self.endpoint, json=payload, headers=headers, timeout=10)
+            data = response.json()
 
-            if not result:
-                return {"error": "No route found between these points."}
+            if "routes" not in data or not data["routes"]:
+                return {"error": f"No route found: {data.get('error', {}).get('message', 'Unknown error')}"}
 
-            legs = result[0]['legs']
+            route = data["routes"][0]
             processed_legs = []
 
-            for leg in legs:
+            # Routes API v2 structures legs slightly differently
+            for leg in route.get('legs', []):
                 processed_legs.append({
-                    "start": leg['start_address'],
-                    "end": leg['end_address'],
-                    "distance": leg['distance']['text'],
-                    "duration": leg['duration']['text'],
-                    "duration_sec": leg['duration']['value'],
-                    # Fulfills 'Traffic Awareness' metric:
-                    "traffic_duration": leg.get('duration_in_traffic', {}).get('text', 'Normal flow')
+                    "distance": f"{leg['distanceMeters'] / 1000:.1f} km" if units == "METRIC" else f"{leg['distanceMeters'] * 0.000621371:.1f} mi",
+                    "duration": leg['duration'],  # Returns as string like "1200s"
+                    "traffic_status": "Traffic-Aware Analysis Applied"
                 })
 
             return {
                 "status": "success",
-                "total_legs": len(processed_legs),
-                "data": processed_legs
+                "total_distance": f"{route['distanceMeters'] / 1000:.1f} km",
+                "total_duration": route['duration'],
+                "legs": processed_legs
             }
 
         except Exception as e:
-            return {"error": f"Directions Tool Error: {str(e)}"}
+            return {"error": f"Routes API Error: {str(e)}"}
