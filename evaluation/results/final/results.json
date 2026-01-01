@@ -1,20 +1,20 @@
 [
   {
     "id": "multi_001",
-    "latency": 130.69,
-    "success": false,
+    "latency": 24.36,
+    "success": true,
     "category": "multi_stop"
   },
   {
     "id": "multi_002",
-    "latency": 165.02,
-    "success": false,
+    "latency": 9.46,
+    "success": true,
     "category": "multi_stop"
   },
   {
     "id": "multi_003",
-    "latency": 164.89,
-    "success": false,
+    "latency": 4.1,
+    "success": true,
     "category": "multi_stop"
   }
 ]
