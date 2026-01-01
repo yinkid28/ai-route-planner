@@ -27,15 +27,20 @@ jobs:
 
       - name: Build and Package
         run: |
-          # 1. Create a distribution folder
+          # 1. Start with a clean slate
+          rm -rf dist
           mkdir dist
           
-          # 2. Copy your backend folder into dist
+          # 2. Copy your backend code
           cp -r backend dist/
           
-          # 3. Install requirements into the ROOT of dist
-          # Using --no-cache-dir saves space to prevent Lambda size limits
+          # 3. Install the NEW SDK into the root
+          # This creates the 'google/genai' folder structure correctly
           pip install -r backend/requirements.txt -t dist/ --no-cache-dir
+
+          # 4. Safety Check: Remove any phantom 'generativeai' folders 
+          # that might be hiding in the sub-dependencies
+          find dist/google -name "generativeai" -type d -exec rm -rf {} + || true
 
       - name: Deploy to Lambda
         uses: appleboy/lambda-action@v0.2.0
