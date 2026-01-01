@@ -1,0 +1,41 @@
+[
+  {
+    "id": "multi_001",
+    "category": "multi_stop",
+    "input": "Take me from Ikorodu Garage to Yaba Tech but stop at Ketu Market for 15 mins.",
+    "expected_tool": "get_directions",
+    "expected_params": {
+      "origin": "Ikorodu Garage",
+      "destination": "Yaba Tech",
+      "waypoints": [
+        "Ketu Market"
+      ]
+    }
+  },
+  {
+    "id": "multi_002",
+    "category": "multi_stop",
+    "input": "I'm at Ojota. I need to go to Lekki Phase 1 via Maryland Mall. I'll spend 30 minutes there.",
+    "expected_tool": "get_directions",
+    "expected_params": {
+      "origin": "Ojota",
+      "destination": "Lekki Phase 1",
+      "waypoints": [
+        "Maryland Mall"
+      ]
+    }
+  },
+  {
+    "id": "multi_003",
+    "category": "multi_stop",
+    "input": "Calculate a route: Ikeja Along -> Computer Village (45m) -> Surulere.",
+    "expected_tool": "get_directions",
+    "expected_params": {
+      "origin": "Ikeja Along",
+      "destination": "Surulere",
+      "waypoints": [
+        "Computer Village"
+      ]
+    }
+  }
+]

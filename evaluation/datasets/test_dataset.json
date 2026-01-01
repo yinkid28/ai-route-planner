@@ -1,0 +1,13 @@
+[
+  {
+    "id": "case_001",
+    "category": "multi_stop",
+    "input": "I'm at Ikorodu Garage, take me to Yaba Tech but stop at Ketu for 15 mins.",
+    "expected_tool": "get_directions",
+    "expected_params": {
+      "origin": "Ikorodu Garage, Lagos",
+      "destination": "Yaba College of Technology, Lagos",
+      "waypoints": ["Ketu Market, Lagos"]
+    }
+  }
+]
