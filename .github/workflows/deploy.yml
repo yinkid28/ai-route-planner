@@ -3,6 +3,10 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  id-token: write   # This is the CRITICAL fix for OIDC
+  contents: read    # Required to checkout the code
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -15,20 +19,24 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Dependencies
-        # This installs your libraries into the 'dist' folder for AWS
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }} # The ARN from the IAM Role you created
+          aws-region: us-east-1
+
+      - name: Build and Package
         run: |
           mkdir dist
           cp -r backend/* dist/
           pip install -r backend/requirements.txt -t dist/
 
-      - name: AWS Lambda Deploy
-        # We are using the stable v0.2.0 of the appleboy action which is very reliable
+      - name: Deploy to Lambda
         uses: appleboy/lambda-action@v0.2.0
         with:
-          aws_access_key_id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws_secret_access_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws_region: us-east-1 # MAKE SURE THIS MATCHES YOUR AWS REGION
-          function_name: TravelAgentCore # MAKE SURE THIS MATCHES YOUR LAMBDA NAME
+          # Notice we REMOVED the Access Key lines here
+          # Because 'configure-aws-credentials' above handles it!
+          aws_region: us-east-1
+          function_name: TravelAgentCore
           source: dist/
           handler: backend.lambda_functions.agent_core.handler.lambda_handler
