@@ -1,39 +1,35 @@
 const API_URL = process.env.REACT_APP_AGENT_API_URL;
 
-/**
- * Sends the user message to the Gemini 3 Brain on AWS.
- * @param {string} userMessage - The text from the chat input.
- * @param {Array} chatHistory - The history array we get back from the API.
- * @param {string} sessionId - A unique string for the user session.
- */
 export const sendMessageToAgent = async (userMessage, chatHistory = [], sessionId = "user_123") => {
   try {
+    // 1. Clean and Format History for Gemini's strict 'parts' requirement
+    const formattedHistory = chatHistory.map(msg => ({
+      role: msg.role === 'model' ? 'model' : 'user',
+      parts: [{ text: String(msg.text || "") }] 
+    }));
+
     const response = await fetch(API_URL, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         message: userMessage,
         session_id: sessionId,
-        session_state: { history: chatHistory } // This sends back the Thought Signatures
+        // DUAL-KEY STRATEGY: 
+        // We send both to satisfy every possible check in your Python handler
+        history: formattedHistory, 
+        session_state: { history: formattedHistory } 
       }),
     });
 
-    if (!response.ok) {
-      throw new Error(`Server Error: ${response.status}`);
-    }
-
-    const data = await response.json();
+    if (!response.ok) throw new Error(`Server Error: ${response.status}`);
     
-    // Returns: { ui_message, map_context, history }
-    return data; 
+    return await response.json(); 
   } catch (error) {
     console.error("Agent Connection Failed:", error);
-    console.log("Current API URL:", API_URL);
-    return {
-      ui_message: "I'm having trouble connecting to the routing engine. Check your internet or the API status.",
-      history: chatHistory, // Keep history so we don't lose the conversation
+    // This is the message you saw in your screenshot!
+    return { 
+      ui_message: "The engine is having trouble parsing the conversation history.", 
+      history: chatHistory 
     };
   }
 };

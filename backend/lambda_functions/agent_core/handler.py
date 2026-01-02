@@ -2,7 +2,7 @@ import socket
 import json
 import os
 
-# 1. FORCE IPv4: Resolves DNS issues for Google/Gemini APIs in the AWS environment
+# 1. FORCE IPv4: Resolves DNS issues for Google/Gemini APIs
 old_getaddrinfo = socket.getaddrinfo
 def new_getaddrinfo(*args, **kwargs):
     responses = old_getaddrinfo(*args, **kwargs)
@@ -18,7 +18,7 @@ from backend.shared.logger import LOG
 def lambda_handler(event, context):
     """
     Finalized entry point for Global Route Optimizer.
-    Handles CORS Preflight, Safe JSON Parsing, and Gemini 3 Proxy Response requirements.
+    Fixed to handle the NoneType history crash.
     """
     session_id = "default_session"
     
@@ -30,13 +30,11 @@ def lambda_handler(event, context):
         "Access-Control-Max-Age": "3600"
     }
 
-    # --- 4. PREFLIGHT GUARD (The Fix for the 500 Error) ---
-    # We check multiple possible locations for the HTTP method to be 100% safe
+    # --- 4. PREFLIGHT GUARD ---
     method = event.get('httpMethod') or event.get('requestContext', {}).get('http', {}).get('method')
     
     if method == "OPTIONS":
         return {
-            "isBase64Encoded": False,
             "statusCode": 200,
             "headers": cors_headers,
             "body": ""
@@ -44,12 +42,10 @@ def lambda_handler(event, context):
 
     try:
         # --- 5. ROBUST BODY PARSING ---
-        # Get the body; if it's missing or None, use an empty JSON string
         body_data = event.get('body')
         if body_data is None:
             body_data = "{}"
         
-        # Parse JSON only if it's a string
         if isinstance(body_data, str):
             try:
                 body = json.loads(body_data)
@@ -60,16 +56,20 @@ def lambda_handler(event, context):
 
         user_message = body.get('message', '')
         session_id = body.get('session_id', 'default_session')
+        
+        # --- 6. DEFENSIVE HISTORY EXTRACTION (The Fix) ---
+        # Look for history in all possible locations
         incoming_state = body.get('session_state') or {}
         
-        # --- 6. CORE LOGIC ---
-        session = SessionManager(session_id)
+        # We check top-level 'history' OR 'session_state.history'
+        # The 'or []' ensures it defaults to an empty list, not None
+        current_history = body.get('history') or incoming_state.get('history') or []
         
-        # CRITICAL: Ensure history is a list and never None
-        current_history = incoming_state.get("history")
-        if not isinstance(current_history, list):
+        # Force current_history to be a list if it somehow became None
+        if current_history is None or not isinstance(current_history, list):
             current_history = []
             
+        session = SessionManager(session_id)
         session_state = session.load_session(incoming_state)
 
         agent = TravelAgent(session_id)
@@ -78,16 +78,16 @@ def lambda_handler(event, context):
             history=current_history
         )
 
-        session.state["history"] = response_data.get("history", [])
+        # Safety check on response_data history
+        new_history = response_data.get("history")
+        session.state["history"] = new_history if isinstance(new_history, list) else []
         
         final_payload = ResponseFormatter.format_final_response(
             agent_output=response_data, 
             session_state=session.state
         )
 
-        # 7. RETURN PROXY OBJECT
         return {
-            "isBase64Encoded": False,
             "statusCode": 200,
             "headers": cors_headers,
             "body": json.dumps(final_payload) 
@@ -103,7 +103,6 @@ def lambda_handler(event, context):
         }
         
         return {
-            "isBase64Encoded": False,
             "statusCode": 500,
             "headers": cors_headers,
             "body": json.dumps(error_payload)
