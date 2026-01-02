@@ -18,7 +18,7 @@ from backend.shared.logger import LOG
 def lambda_handler(event, context):
     """
     Finalized entry point for Global Route Optimizer.
-    Fixed to handle the NoneType history crash.
+    Fixed to handle the NoneType history crash during agent loop completion.
     """
     session_id = "default_session"
     
@@ -58,19 +58,16 @@ def lambda_handler(event, context):
         session_id = body.get('session_id', 'default_session')
         
         # --- 6. DEFENSIVE HISTORY EXTRACTION (The Fix) ---
-        # Look for history in all possible locations
         incoming_state = body.get('session_state') or {}
         
-        # We check top-level 'history' OR 'session_state.history'
-        # The 'or []' ensures it defaults to an empty list, not None
+        # Dual-key extraction to support all api.js versions
         current_history = body.get('history') or incoming_state.get('history') or []
         
-        # Force current_history to be a list if it somehow became None
-        if current_history is None or not isinstance(current_history, list):
+        if not isinstance(current_history, list):
             current_history = []
             
         session = SessionManager(session_id)
-        session_state = session.load_session(incoming_state)
+        session.load_session(incoming_state)
 
         agent = TravelAgent(session_id)
         response_data = agent.process_request(
@@ -78,10 +75,23 @@ def lambda_handler(event, context):
             history=current_history
         )
 
-        # Safety check on response_data history
-        new_history = response_data.get("history")
-        session.state["history"] = new_history if isinstance(new_history, list) else []
+        # --- CRITICAL SAFETY WRAPPER ---
+        # If agent finishes loop but returns None results, we MUST force a valid dictionary
+        if response_data is None:
+            response_data = {
+                "agent_response": "The engine completed its search but failed to format the result.",
+                "history": current_history
+            }
+
+        # Ensure history is never None before passing to ResponseFormatter
+        agent_history = response_data.get("history")
+        if not isinstance(agent_history, list):
+            response_data["history"] = current_history # Revert to input history if None
+
+        # Update session state safely
+        session.state["history"] = response_data["history"]
         
+        # Formatter will now receive a valid dict, preventing the len() NoneType crash
         final_payload = ResponseFormatter.format_final_response(
             agent_output=response_data, 
             session_state=session.state
@@ -97,7 +107,7 @@ def lambda_handler(event, context):
         LOG.error(f"LAMBDA SYSTEM ERROR: {str(e)}", extra={"session_id": session_id})
         
         error_payload = {
-            "ui_message": "I encountered an error while planning your route. Please try again.",
+            "ui_message": "The routing engine encountered a system error. Please try again.",
             "error_details": str(e),
             "session_id": session_id
         }
