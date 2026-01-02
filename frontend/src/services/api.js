@@ -1,28 +1,38 @@
-import axios from 'axios';
-
-// Replace this with the Invoke URL from your AWS Console
-const API_URL = "https://your-api-id.execute-api.us-east-1.amazonaws.com/prod";
+const API_URL = process.env.REACT_APP_AGENT_API_URL;
 
 /**
- * Communicates with the live Gemini 3 Backend on AWS.
+ * Sends the user message to the Gemini 3 Brain on AWS.
+ * @param {string} userMessage - The text from the chat input.
+ * @param {Array} chatHistory - The history array we get back from the API.
+ * @param {string} sessionId - A unique string for the user session.
  */
-export const sendMessageToAgent = async (message, sessionId, sessionState = {}) => {
+export const sendMessageToAgent = async (userMessage, chatHistory = [], sessionId = "user_123") => {
   try {
-    const response = await axios.post(`${API_URL}/agent`, {
-      message: message,
-      session_id: sessionId,
-      session_state: sessionState 
-    }, {
+    const response = await fetch(API_URL, {
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json'
-      }
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: userMessage,
+        session_id: sessionId,
+        session_state: { history: chatHistory } // This sends back the Thought Signatures
+      }),
     });
 
-    // Axios automatically parses JSON, so we just return response.data
-    return response.data;
+    if (!response.ok) {
+      throw new Error(`Server Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    
+    // Returns: { ui_message, map_context, history }
+    return data; 
   } catch (error) {
-    // If you see a 'CORS' error here, we need to check the AWS Gateway settings
-    console.error("Agent Communication Error:", error);
-    throw error;
+    console.error("Agent Connection Failed:", error);
+    return {
+      ui_message: "I'm having trouble connecting to the routing engine. Check your internet or the API status.",
+      history: chatHistory, // Keep history so we don't lose the conversation
+    };
   }
 };

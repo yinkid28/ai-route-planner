@@ -1,29 +1,38 @@
 import React, { useState } from 'react';
 import { sendMessageToAgent } from './services/api';
 
-function BackendTest() {
-  const [text, setText] = useState("");
-  const [reply, setReply] = useState("");
+function App() {
+  const [response, setResponse] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSend = async () => {
-    // We use a dummy session_id for this proof-of-concept
-    const data = await sendMessageToAgent(text, "israel_test_user");
-    setReply(data.ui_message);
-    console.log("Full AWS Data:", data);
+  const testApi = async () => {
+    setLoading(true);
+    const result = await sendMessageToAgent("Hello! Connection test.");
+    setResponse(result.ui_message);
+    setLoading(false);
   };
 
   return (
-    <div style={{ padding: '20px', background: '#1a1a1a', color: 'white' }}>
-      <h3>Live AWS Backend Test</h3>
-      <input 
-        onChange={(e) => setText(e.target.value)} 
-        placeholder="Ask the Lagos AI..." 
-        style={{ color: 'black', width: '300px' }}
-      />
-      <button onClick={handleSend}>Send to AWS</button>
-      <div style={{ marginTop: '20px', border: '1px solid #444', padding: '10px' }}>
-        <strong>Agent Reply:</strong> {reply || "Waiting for message..."}
-      </div>
+    <div style={{ padding: '40px', fontFamily: 'sans-serif' }}>
+      <h1>🌍 Travel Agent AI</h1>
+      <p>Status: {process.env.REACT_APP_AGENT_API_URL ? "✅ API Configured" : "❌ API URL Missing"}</p>
+      
+      <button 
+        onClick={testApi} 
+        disabled={loading}
+        style={{ padding: '10px 20px', cursor: 'pointer' }}
+      >
+        {loading ? "Thinking..." : "Test Backend Connection"}
+      </button>
+
+      {response && (
+        <div style={{ marginTop: '20px', border: '1px solid #ccc', padding: '15px' }}>
+          <strong>Agent says:</strong>
+          <p>{response}</p>
+        </div>
+      )}
     </div>
   );
 }
+
+export default App;
