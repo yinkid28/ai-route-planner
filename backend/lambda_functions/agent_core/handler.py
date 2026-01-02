@@ -62,6 +62,7 @@ def lambda_handler(event, context):
         return {
             "isBase64Encoded": False,
             "statusCode": 200,
+            "headers": cors_headers,
             "body": json.dumps(final_payload) # Body must be stringified
         }
 
