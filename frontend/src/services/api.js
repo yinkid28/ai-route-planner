@@ -30,6 +30,7 @@ export const sendMessageToAgent = async (userMessage, chatHistory = [], sessionI
     return data; 
   } catch (error) {
     console.error("Agent Connection Failed:", error);
+    console.log("Current API URL:", API_URL);
     return {
       ui_message: "I'm having trouble connecting to the routing engine. Check your internet or the API status.",
       history: chatHistory, // Keep history so we don't lose the conversation
