@@ -25,10 +25,10 @@ def lambda_handler(event, context):
     # 3. Standard CORS & Proxy headers
     # Using "*" for Origin ensures both Gateway and Lambda are in sync
     cors_headers = {
-        "Content-Type": "application/json",
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token"
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Amz-Date, X-Api-Key, X-Amz-Security-Token",
+        "Access-Control-Max-Age": "3600"
     }
 
     try:
