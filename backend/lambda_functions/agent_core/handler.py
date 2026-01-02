@@ -30,8 +30,8 @@ def lambda_handler(event, context):
         "Access-Control-Max-Age": "3600"
     }
 
-    # --- 4. PREFLIGHT GUARD (Fixes 500 Error for Browsers) ---
-    # Captures the OPTIONS request before it hits the parsing logic
+    # --- 4. PREFLIGHT GUARD (Fixes handshake issues) ---
+    # Captures the OPTIONS request and returns immediately to avoid logic crashes
     method = event.get('requestContext', {}).get('http', {}).get('method')
     if method == "OPTIONS":
         return {
@@ -42,28 +42,34 @@ def lambda_handler(event, context):
         }
 
     try:
-        # --- 5. SAFE BODY PARSING (Fixes 'NoneType' Error) ---
-        body_data = event.get('body', {})
+        # --- 5. ROBUST BODY PARSING (Fixes 'NoneType' has no len errors) ---
+        # We ensure body_data is at least an empty string to avoid None errors
+        body_data = event.get('body') or "{}"
         
-        # If body is a string (standard Proxy Integration), parse it safely
+        # Parse JSON only if it's a string; otherwise assume it's already a dict
         if isinstance(body_data, str):
             body = json.loads(body_data)
         else:
-            # If body is already a dict or None, handle gracefully
-            body = body_data if body_data else {}
+            body = body_data
+
+        # Ensure we have a dict to call .get() on
+        if not isinstance(body, dict):
+            body = {}
             
         user_message = body.get('message', '')
         session_id = body.get('session_id', 'default_session')
-        incoming_state = body.get('session_state', {})
+        incoming_state = body.get('session_state') or {}
         
         # --- 6. CORE LOGIC ---
         session = SessionManager(session_id)
+        # Ensure history is never None before passing to agent
+        current_history = incoming_state.get("history") or []
         session_state = session.load_session(incoming_state)
 
         agent = TravelAgent(session_id)
         response_data = agent.process_request(
             user_input=user_message, 
-            history=session_state.get("history", [])
+            history=current_history
         )
 
         session.state["history"] = response_data.get("history", [])
@@ -73,7 +79,7 @@ def lambda_handler(event, context):
             session_state=session.state
         )
 
-        # 7. RETURN PROXY OBJECT (Mandatory Format)
+        # 7. RETURN PROXY OBJECT
         return {
             "isBase64Encoded": False,
             "statusCode": 200,
