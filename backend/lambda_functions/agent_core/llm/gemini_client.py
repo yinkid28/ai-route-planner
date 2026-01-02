@@ -4,25 +4,53 @@ from google.genai import types
 
 class GeminiClient:
     def __init__(self):
+        # Initialize the Gen AI Client
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        # Using the advanced Gemini 3 Flash model
         self.model_id = "gemini-3-flash-preview"
         
-        # Define the tools once
+        # --- MULTI-TOOL CONFIGURATION ---
+        # We group all function declarations into a single Tool object
         self.tools = [
             types.Tool(
                 function_declarations=[
+                    # Tool 1: Route Optimization
                     types.FunctionDeclaration(
                         name="get_route",
-                        description="Calculate distance and time for global routes.",
+                        description="Calculates distance, travel time, and routes for global travel.",
                         parameters={
                             "type": "object",
                             "properties": {
-                                "origin": {"type": "string"},
-                                "destination": {"type": "string"},
-                                "mode": {"type": "string", "enum": ["DRIVE", "WALK", "BICYCLE", "TRANSIT"]},
+                                "origin": {"type": "string", "description": "Starting location"},
+                                "destination": {"type": "string", "description": "Destination location"},
+                                "mode": {
+                                    "type": "string", 
+                                    "enum": ["DRIVE", "WALK", "BICYCLE", "TRANSIT"],
+                                    "description": "Transport mode"
+                                },
                                 "units": {"type": "string", "enum": ["METRIC", "IMPERIAL"]}
                             },
                             "required": ["origin", "destination"]
+                        }
+                    ),
+                    # Tool 2: Sustainability Logic
+                    types.FunctionDeclaration(
+                        name="analyze_sustainability",
+                        description="Calculates the carbon footprint (CO2) for a trip based on distance and mode.",
+                        parameters={
+                            "type": "object",
+                            "properties": {
+                                "mode": {
+                                    "type": "string", 
+                                    "enum": ["DRIVE", "TRAIN", "FLIGHT", "BUS"],
+                                    "description": "The method of transportation"
+                                },
+                                "distance_km": {
+                                    "type": "number", 
+                                    "description": "The distance of the leg in kilometers"
+                                }
+                            },
+                            "required": ["mode", "distance_km"]
                         }
                     )
                 ]
@@ -31,22 +59,23 @@ class GeminiClient:
 
     def get_chat_response(self, history):
         """
-        history: A list of Content objects containing the conversation 
-        and the mandatory Thought Signatures.
+        Processes conversation history and returns a response that 
+        may include text or function calls.
         """
+        # Configuration including our optimizer tools and thinking level
         config = types.GenerateContentConfig(
             tools=self.tools,
             thinking_config=types.ThinkingConfig(
-                thinking_level="MEDIUM" # Optimized for travel planning
+                thinking_level="MEDIUM" 
             )
         )
         
-        # In 2026, we pass the raw history list
+        # Execute content generation
         response = self.client.models.generate_content(
             model=self.model_id,
             contents=history,
             config=config
         )
         
-        # Returns the first candidate which contains the text OR tool_calls
+        # Return the first candidate which holds the model's output
         return response.candidates[0]

@@ -2,56 +2,71 @@ from backend.shared.utils import format_distance, format_duration, decode_polyli
 
 class ResponseFormatter:
     """
-    Standardizes the final output sent to the Frontend.
-    Converts raw agent logic into structured UI data.
+    Finalizes the Global Route Optimizer payload. 
+    Merges Maps data and Sustainability metrics for the React RouteCard.
     """
     @staticmethod
     def format_final_response(agent_output, session_state):
-        """
-        Structures the payload for the React/Next.js frontend.
-        """
-        # 1. Identify if a route was generated in this turn
-        # We look into the most recent tool results stored in history
-        route_data = None
         history = agent_output.get("history", [])
         
-        # Search backward for the last successful 'get_route' response
+        # 1. Logic: Extract BOTH Route and Sustainability Data from history
+        route_info = {}
+        sustainability_info = {}
+
+        # Search backward through history for tool outputs
         for turn in reversed(history):
             if turn.get("role") == "user":
                 for part in turn.get("parts", []):
                     func_res = part.get("function_response", {})
-                    if func_res.get("name") == "get_route":
-                        route_data = func_res.get("response", {})
-                        break
+                    name = func_res.get("name")
+                    
+                    if name == "get_route" and not route_info:
+                        route_info = func_res.get("response", {})
+                    
+                    if name == "analyze_sustainability" and not sustainability_info:
+                        sustainability_info = func_res.get("response", {})
 
-        # 2. Extract and format geospatial data if available
-        map_data = None
-        if route_data and route_data.get("status") == "success":
-            map_data = {
-                "polyline_coords": decode_polyline(route_data.get("polyline")),
-                "distance": route_data.get("total_distance"),
-                "duration": route_data.get("total_duration"),
-                "legs": route_data.get("legs", [])
+        # 2. Extract Geospatial Context (Polyline for maps)
+        map_context = None
+        if route_info and route_info.get("status") == "success":
+            map_context = {
+                "polyline_coords": decode_polyline(route_info.get("polyline")),
+                "distance": route_info.get("total_distance"),
+                "duration": route_info.get("total_duration")
             }
 
-        # 3. Build the clean final JSON package
+        # 3. Build the 'route_data' object for the React RouteCard
+        # We merge info from both tools into one UI-friendly object
+        ui_route_data = None
+        if route_info or sustainability_info:
+            ui_route_data = {
+                "mode": sustainability_info.get("mode") or route_info.get("mode", "TRAVEL"),
+                "destination": route_info.get("destination", "your destination"),
+                "distance_km": sustainability_info.get("distance_km") or route_info.get("total_distance"),
+                "total_co2_kg": sustainability_info.get("total_co2_kg", "N/A"),
+                "sustainability_rating": sustainability_info.get("sustainability_rating"),
+                "insight": sustainability_info.get("insight", "Route calculated by Global Optimizer."),
+                "duration": route_info.get("total_duration")
+            }
+
+        # 4. Final JSON Package for React
         return {
-            "ui_message": agent_output.get("agent_response"),
-            "map_context": map_data,
+            "agent_response": agent_output.get("agent_response"), # The AI's conversational text
+            "route_data": ui_route_data,        # Triggers the RouteCard
+            "map_context": map_context,          # Triggers the Map if you have one
             "session_id": session_state.get("session_id"),
-            "history": history,  # Needed for the next turn's Thought Signature
+            "history": history, 
             "metadata": {
-                "has_map": map_data is not None,
+                "has_optimization": ui_route_data is not None,
                 "timestamp": session_state.get("last_updated")
             }
         }
 
     @staticmethod
     def format_error_response(message, session_id):
-        """Standardized error format for UI consumption."""
         return {
-            "ui_message": "I encountered an issue while planning your trip. Please try again.",
+            "agent_response": "I encountered an issue while optimizing your trip. Please try again.",
             "error_detail": message,
             "session_id": session_id,
-            "map_context": None
+            "route_data": None
         }
