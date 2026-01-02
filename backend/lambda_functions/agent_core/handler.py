@@ -30,9 +30,10 @@ def lambda_handler(event, context):
         "Access-Control-Max-Age": "3600"
     }
 
-    # --- 4. PREFLIGHT GUARD (Fixes handshake issues) ---
-    # Captures the OPTIONS request and returns immediately to avoid logic crashes
-    method = event.get('requestContext', {}).get('http', {}).get('method')
+    # --- 4. PREFLIGHT GUARD (The Fix for the 500 Error) ---
+    # We check multiple possible locations for the HTTP method to be 100% safe
+    method = event.get('httpMethod') or event.get('requestContext', {}).get('http', {}).get('method')
+    
     if method == "OPTIONS":
         return {
             "isBase64Encoded": False,
@@ -42,28 +43,33 @@ def lambda_handler(event, context):
         }
 
     try:
-        # --- 5. ROBUST BODY PARSING (Fixes 'NoneType' has no len errors) ---
-        # We ensure body_data is at least an empty string to avoid None errors
-        body_data = event.get('body') or "{}"
+        # --- 5. ROBUST BODY PARSING ---
+        # Get the body; if it's missing or None, use an empty JSON string
+        body_data = event.get('body')
+        if body_data is None:
+            body_data = "{}"
         
-        # Parse JSON only if it's a string; otherwise assume it's already a dict
+        # Parse JSON only if it's a string
         if isinstance(body_data, str):
-            body = json.loads(body_data)
+            try:
+                body = json.loads(body_data)
+            except json.JSONDecodeError:
+                body = {}
         else:
-            body = body_data
+            body = body_data if isinstance(body_data, dict) else {}
 
-        # Ensure we have a dict to call .get() on
-        if not isinstance(body, dict):
-            body = {}
-            
         user_message = body.get('message', '')
         session_id = body.get('session_id', 'default_session')
         incoming_state = body.get('session_state') or {}
         
         # --- 6. CORE LOGIC ---
         session = SessionManager(session_id)
-        # Ensure history is never None before passing to agent
-        current_history = incoming_state.get("history") or []
+        
+        # CRITICAL: Ensure history is a list and never None
+        current_history = incoming_state.get("history")
+        if not isinstance(current_history, list):
+            current_history = []
+            
         session_state = session.load_session(incoming_state)
 
         agent = TravelAgent(session_id)
