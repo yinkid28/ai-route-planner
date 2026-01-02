@@ -18,12 +18,11 @@ from backend.shared.logger import LOG
 def lambda_handler(event, context):
     """
     Finalized entry point for Global Route Optimizer.
-    Handles CORS, Session Memory, and Gemini 3 Proxy Response requirements.
+    Handles CORS Preflight, Safe JSON Parsing, and Gemini 3 Proxy Response requirements.
     """
     session_id = "default_session"
     
     # 3. Standard CORS & Proxy headers
-    # Using "*" for Origin ensures both Gateway and Lambda are in sync
     cors_headers = {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -31,17 +30,33 @@ def lambda_handler(event, context):
         "Access-Control-Max-Age": "3600"
     }
 
+    # --- 4. PREFLIGHT GUARD (Fixes 500 Error for Browsers) ---
+    # Captures the OPTIONS request before it hits the parsing logic
+    method = event.get('requestContext', {}).get('http', {}).get('method')
+    if method == "OPTIONS":
+        return {
+            "isBase64Encoded": False,
+            "statusCode": 200,
+            "headers": cors_headers,
+            "body": ""
+        }
+
     try:
-        # 4. Parse Input (Handle both string and dict inputs from Proxy Integration)
-        body = event.get('body', event)
-        if isinstance(body, str):
-            body = json.loads(body)
+        # --- 5. SAFE BODY PARSING (Fixes 'NoneType' Error) ---
+        body_data = event.get('body', {})
+        
+        # If body is a string (standard Proxy Integration), parse it safely
+        if isinstance(body_data, str):
+            body = json.loads(body_data)
+        else:
+            # If body is already a dict or None, handle gracefully
+            body = body_data if body_data else {}
             
         user_message = body.get('message', '')
         session_id = body.get('session_id', 'default_session')
         incoming_state = body.get('session_state', {})
         
-        # 5. Process logic
+        # --- 6. CORE LOGIC ---
         session = SessionManager(session_id)
         session_state = session.load_session(incoming_state)
 
@@ -58,12 +73,12 @@ def lambda_handler(event, context):
             session_state=session.state
         )
 
-        # 6. RETURN PROXY OBJECT (This format is mandatory)
+        # 7. RETURN PROXY OBJECT (Mandatory Format)
         return {
             "isBase64Encoded": False,
             "statusCode": 200,
             "headers": cors_headers,
-            "body": json.dumps(final_payload) # Body must be stringified
+            "body": json.dumps(final_payload) 
         }
 
     except Exception as e:
