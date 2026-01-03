@@ -1,16 +1,52 @@
+// src/App.js
 import React from 'react';
-import ChatInterface from './components/Chat/ChatContainer';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import './index.css';
+import './App.css';
+
+// Import pages
+import Home from './pages/Home';
+import Dashboard from './pages/Dashboard';
+import Settings from './pages/Settings';
+import UserProfile from './pages/UserProfile';
+import RecentRoutes from './pages/RecentRoutes';
+import SavedLocations from './pages/SavedLocations';
+import AccountCredits from './pages/AccountCredits';
 
 function App() {
   return (
-    <div className="min-h-screen bg-gray-100 py-8">
-      {/* The Global Route Optimizer Interface */}
-      <ChatInterface />
-      
-      <footer className="mt-8 text-center text-gray-400 text-xs">
-        Global Route Optimizer v1.0 • Powered by Gemini 3 & AWS
-      </footer>
-    </div>
+    <Router>
+      <div className="App">
+        <Routes>
+          {/* Landing Page */}
+          <Route path="/" element={<Home />} />
+          
+          {/* Dashboard with Chat */}
+          <Route path="/dashboard" element={<Dashboard />} />
+          
+          {/* User Profile */}
+          <Route path="/profile" element={<UserProfile />} />
+          
+          {/* Recent Routes */}
+          <Route path="/routes" element={<RecentRoutes />} />
+          
+          {/* Saved Locations */}
+          <Route path="/locations" element={<SavedLocations />} />
+          
+          {/* Account Credits */}
+          <Route path="/credits" element={<AccountCredits />} />
+          
+          {/* Settings */}
+          <Route path="/settings" element={<Settings />} />
+          
+          {/* Login redirects to dashboard */}
+          <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+          
+          {/* Catch all - redirect to home */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
+    </Router>
   );
 }
 
