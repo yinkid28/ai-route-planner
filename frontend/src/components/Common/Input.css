@@ -1,0 +1,129 @@
+/* src/components/Common/Input.css */
+
+.input-container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+  }
+  
+  .input-full {
+    width: 100%;
+  }
+  
+  .input-label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-primary);
+    margin-bottom: var(--spacing-xs);
+  }
+  
+  .input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  
+  .input-field {
+    width: 100%;
+    padding: var(--spacing-md) var(--spacing-lg);
+    font-family: var(--font-family);
+    font-size: var(--font-size-base);
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-primary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    transition: all var(--transition-base);
+    outline: none;
+    height: var(--input-height-md);
+  }
+  
+  .input-field::placeholder {
+    color: var(--color-text-tertiary);
+  }
+  
+  .input-field:hover:not(:disabled) {
+    border-color: var(--color-primary);
+  }
+  
+  .input-field:focus {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-glow-sm);
+  }
+  
+  .input-field:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background-color: var(--color-bg-tertiary);
+  }
+  
+  /* With Icon */
+  .input-with-icon-left {
+    padding-left: 3rem;
+  }
+  
+  .input-with-icon-right {
+    padding-right: 3rem;
+  }
+  
+  .input-icon {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-secondary);
+    font-size: 1.25rem;
+    pointer-events: none;
+    transition: color var(--transition-base);
+  }
+  
+  .input-icon-left {
+    left: var(--spacing-lg);
+  }
+  
+  .input-icon-right {
+    right: var(--spacing-lg);
+  }
+  
+  .input-field:focus + .input-icon,
+  .input-field:focus ~ .input-icon {
+    color: var(--color-primary);
+  }
+  
+  /* Error State */
+  .input-error .input-field {
+    border-color: var(--color-error);
+  }
+  
+  .input-error .input-field:focus {
+    box-shadow: 0 0 0 3px rgba(255, 77, 77, 0.1);
+  }
+  
+  .input-error-message {
+    font-size: var(--font-size-sm);
+    color: var(--color-error);
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+  }
+  
+  .input-error-message::before {
+    content: '⚠';
+  }
+  
+  /* Disabled State */
+  .input-disabled .input-label {
+    opacity: 0.5;
+  }
+  
+  /* Size Variants */
+  .input-sm .input-field {
+    height: var(--input-height-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    font-size: var(--font-size-sm);
+  }
+  
+  .input-lg .input-field {
+    height: var(--input-height-lg);
+    padding: var(--spacing-lg) var(--spacing-xl);
+    font-size: var(--font-size-lg);
+  }
