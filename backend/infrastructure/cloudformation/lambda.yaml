@@ -1,0 +1,34 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Lambda Configuration for the Agent'
+
+Parameters:
+  RoleArn:
+    Type: String
+  LayerArn:
+    Type: String
+
+Resources:
+  OptimizerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: GlobalRouteOptimizer
+      Handler: backend.lambda_functions.orchestrator.handler.lambda_handler
+      Role: !Ref RoleArn
+      Runtime: python3.11
+      Timeout: 30
+      MemorySize: 512
+      Layers:
+        - !Ref LayerArn
+      Code:
+        S3Bucket: !Sub "deployment-bucket-${AWS::AccountId}" # Ensure this exists
+        S3Key: "backend_v1.zip"
+      Environment:
+        Variables:
+          PYTHONPATH: "/var/task"
+          # Keys should be set in the Console or via Secrets Manager for security
+          GEMINI_API_KEY: "placeholder" 
+          GOOGLE_MAPS_API_KEY: "placeholder"
+
+Outputs:
+  LambdaArn:
+    Value: !GetAtt OptimizerFunction.Arn

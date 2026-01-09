@@ -1,5 +1,12 @@
-google-genai>=1.0.0
-pydantic>=2.10.0
-requests>=2.32.0
-python-dotenv>=1.0.1
-python-json-logger>=2.0.7
+# --- Core AI & Data Modeling ---
+google-genai>=1.57.0        # Latest January 2026 SDK for Gemini 3 Flash
+pydantic>=2.10.4            # Critical for type-safe tool parameters
+pydantic-settings>=2.7.0    # For cleaner environment variable management
+
+# --- Infrastructure & Utilities ---
+requests>=2.32.3            # Standard for Directions API calls
+python-dotenv>=1.0.1        # Local environment loading
+python-json-logger>=2.0.7   # Structured logging for CloudWatch
+
+# --- Performance Enhancement ---
+aiohttp>=3.10.5             # Recommended for the 'google-genai' async client

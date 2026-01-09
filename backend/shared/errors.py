@@ -1,13 +1,13 @@
-class AppError(Exception):
-    """Base error class for the application."""
-    def __init__(self, message, status_code=500):
-        super().__init__(message)
-        self.status_code = status_code
-
-class LLMProcessingError(AppError):
-    """Raised when Gemini fails to return valid JSON."""
+class RouteOptimizerError(Exception):
+    """Base class for all backend exceptions."""
     pass
 
-class ToolExecutionError(AppError):
-    """Raised when Google Maps API fails."""
+class ToolExecutionError(RouteOptimizerError):
+    """Raised when a specific tool (Maps/Search) fails."""
+    def __init__(self, tool_name, message):
+        self.tool_name = tool_name
+        super().__init__(f"Error in {tool_name}: {message}")
+
+class LLMTimeoutError(RouteOptimizerError):
+    """Raised when Gemini takes too long to respond."""
     pass

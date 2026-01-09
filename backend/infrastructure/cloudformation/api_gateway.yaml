@@ -1,0 +1,50 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'API Gateway for Route Optimizer'
+
+Parameters:
+  LambdaArn:
+    Type: String
+    Description: ARN of the backend Lambda function
+
+Resources:
+  RouteOptimizerAPI:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: RouteOptimizerAPI
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: 
+          - "*" # In production, replace with your Amplify URL
+        AllowMethods:
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref RouteOptimizerAPI
+      StageName: '$default'
+      AutoDeploy: true
+
+  LambdaIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref RouteOptimizerAPI
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Ref LambdaArn
+      PayloadFormatVersion: "2.0"
+
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref RouteOptimizerAPI
+      RouteKey: "POST /chat"
+      Target: !Join [ "/", [ "integrations", !Ref LambdaIntegration ] ]
+
+Outputs:
+  ApiEndpoint:
+    Value: !GetAtt RouteOptimizerAPI.ApiEndpoint
+    Description: URL to use in your React .env file

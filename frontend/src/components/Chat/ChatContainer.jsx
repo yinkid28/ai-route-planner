@@ -15,7 +15,7 @@ const RouteCard = ({ data }) => {
       boxShadow: '0 4px 12px rgba(0,0,0,0.05)', fontFamily: 'sans-serif'
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-        <span style={{ fontWeight: '700' }}>{data.mode === 'TRAIN' ? '🚆' : '✈️'} {data.mode}</span>
+        <span style={{ fontWeight: '700' }}>{data.mode === 'TRAIN' ? '🚆' : '🚌'} {data.mode}</span>
         {isGreen && <span style={{ background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: 'bold' }}>🌿 GREEN CHOICE</span>}
       </div>
       <div style={{ fontSize: '13px', color: '#4b5563' }}>
@@ -44,28 +44,33 @@ const ChatInterface = () => {
     const userMsgText = String(input);
     setInput('');
 
-    // 1. Create history snapshot including the NEW user message
     const newUserMessage = { role: 'user', text: userMsgText };
     const updatedHistory = [...messages, newUserMessage];
     
-    // 2. Update UI immediately to show user text
     setMessages(updatedHistory);
     setIsLoading(true);
 
     try {
-      // 3. Pass updated history so api.js can format 'parts' for the AI
       const response = await sendMessageToAgent(userMsgText, updatedHistory);
       
-      // 4. Safely extract AI reply from multiple possible response keys
       const aiText = String(response?.agent_response || response?.ui_message || "Route optimized.");
       const routeData = response?.route_data || null;
 
-      // 5. Update the dashboard if a sustainable route was selected
-      if (routeData?.sustainability_rating === "Green Choice") {
-        setTotalSavings(prev => prev + 50); 
+      // --- NEW DYNAMIC SAVINGS CALCULATION ---
+      if (routeData && routeData.distance_km) {
+        // Baseline: Avg passenger car emits ~0.171kg (171g) CO2 per km
+        const carBaseline = parseFloat(routeData.distance_km) * 0.171;
+        const optimizedEmissions = parseFloat(routeData.total_co2_kg) || 0;
+        
+        // Calculate the difference
+        const savings = carBaseline - optimizedEmissions;
+        
+        // Only add to total if it's actually a saving
+        if (savings > 0) {
+          setTotalSavings(prev => parseFloat((prev + savings).toFixed(2)));
+        }
       }
 
-      // 6. Append the model's reply to the message thread
       setMessages(prev => [...prev, { 
         role: 'model', 
         text: aiText, 
@@ -109,7 +114,6 @@ const ChatInterface = () => {
                 {typeof msg.text === 'string' ? msg.text : JSON.stringify(msg.text)}
               </div>
               
-              {/* Conditional rendering of the data card */}
               {msg.routeData && <RouteCard data={msg.routeData} />}
             </div>
           </div>

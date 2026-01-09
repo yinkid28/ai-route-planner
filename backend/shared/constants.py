@@ -1,11 +1,12 @@
-DEFAULT_TRAVEL_MODE = "driving"
-DEFAULT_REGION = "ng"  # Focused on Lagos, Nigeria
-DEFAULT_LANGUAGE = "en"
+from typing import Dict
 
-# Response Messages
-ERROR_MSG_NO_ROUTE = "I couldn't find a direct route between those locations."
-ERROR_MSG_LLM_FAIL = "I'm having trouble processing that request right now."
+# Global Emission Factors (kg CO2e per km)
+EMISSION_FACTORS: Dict[str, float] = {
+    "DRIVE": 0.171,
+    "BUS": 0.027,
+    "TRAIN": 0.035,
+    "FLIGHT": 0.255
+}
 
-# Latency Thresholds (Seconds)
-LAMBDA_TIMEOUT = 29 
-MAPS_API_TIMEOUT = 10
+DEFAULT_UNIT = "METRIC"
+MAX_RETRY_ATTEMPTS = 3

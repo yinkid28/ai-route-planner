@@ -1,9 +1,8 @@
 import json
 import time
-
 from backend.lambda_functions.agent_core.llm.gemini_client import GeminiClient
 from backend.lambda_functions.agent_core.tool_orchestrator import ToolOrchestrator
-from backend.shared.logger import AgentLogger
+from backend.shared.logger import LOG
 
 class TravelAgent:
     def __init__(self, session_id):
@@ -12,31 +11,25 @@ class TravelAgent:
         self.session_id = session_id
         self.max_iterations = 5 
         
-        # --- LOGIC DEFINITION: The Optimizer Framework ---
-        # This forces Gemini to act as an Optimizer, not just a chatbot.
+        # Grounding instruction to ensure the AI uses your tools
         self.system_instruction = (
-            "You are the Global Route Optimizer AI. Your mission is to assist travelers "
-            "by finding the most time-efficient, cost-effective, and sustainable routes.\n\n"
-            "OPERATING PROCEDURES:\n"
-            "1. MULTI-MODAL COMPARISON: Always compare at least two travel methods (e.g., Rail vs. Air).\n"
-            "2. SUSTAINABILITY: Provide an estimated 'Green Score' or CO2 impact for each segment.\n"
-            "3. DATA INTEGRITY: Use available tools to verify distances and hub locations.\n"
-            "4. OUTPUT FORMAT: Present your final plan with: 'Recommended Route', 'Alternative Option', "
-            "and 'Sustainability Insights'."
+            "You are the Global Route Optimizer AI. Mission: time-efficient, cost-effective, sustainable routes.\n"
+            "1. MULTI-MODAL: Compare at least two methods.\n"
+            "2. SUSTAINABILITY: Use the 'analyze_sustainability' tool for every route.\n"
+            "3. DATA: Use 'get_route' for distances. Present: 'Recommended', 'Alternative', 'Insights'."
         )
 
     def process_request(self, user_input, history=None):
         """
-        Reasoning loop that implements the Global Route Optimizer logic.
-        Uses a system instruction to ground the model and tool-calling for data accuracy.
+        Reasoning loop for the Global Route Optimizer.
+        Ensures tools are called and results are serialized for AWS/React.
         """
-        # 1. Initialize history and inject the Optimizer Persona if this is Turn 1
         current_history = history or []
         
+        # 1. PERSONA INJECTION (Only on the very first turn of a new session)
         if not current_history:
-            # We seed the conversation with the System Instruction
             current_history.append({"role": "user", "parts": [{"text": self.system_instruction}]})
-            current_history.append({"role": "model", "parts": [{"text": "Optimizer initialized. Standing by for travel parameters."}]})
+            current_history.append({"role": "model", "parts": [{"text": "Optimizer initialized."}]})
 
         # Add the actual user request
         current_history.append({"role": "user", "parts": [{"text": user_input}]})
@@ -45,63 +38,58 @@ class TravelAgent:
         while iteration < self.max_iterations:
             iteration += 1
             
-            # 2. Call Gemini (Preserving the Thought Chain)
+            # 2. Call Gemini SDK
             model_content = self.llm.get_chat_response(current_history)
             
             if not model_content:
-                return {"agent_response": "I couldn't reach the brain.", "error": "LLM_REACH_FAILURE"}
+                return {"agent_response": "The routing engine is unresponsive.", "history": current_history}
 
-            # 3. Save the model's turn
-            current_history.append(model_content)
+            # 3. Handle Tool Calls via model_dump for safe access
+            # We check for parts that contain function_calls
+            parts = getattr(model_content, 'parts', [])
+            tool_calls = [p.function_call for p in parts if getattr(p, 'function_call', None)]
             
-            # 4. Handle Function/Tool Calls
-            # Gemini decides if it needs 'Route Data' before optimizing
-            tool_calls = [p.function_call for p in model_content.content.parts if p.function_call]
+            # Save the model's response to history immediately
+            current_history.append(model_content)
             
             if tool_calls:
                 tool_responses_parts = []
                 for call in tool_calls:
-                    print(f"   > Optimizer calling tool: {call.name}")
-                    
-                    # Execute tool via orchestrator (e.g., getting real distance/CO2)
+                    # Execute tool via tool_orchestrator
                     result = self.tools.execute_tool(call.name, call.args, self.session_id)
                     
-                    # Build the FunctionResponse part
                     tool_responses_parts.append({
                         "function_response": {
                             "name": call.name,
-                            "response": result
+                            "response": result or {"status": "error", "message": "Tool timeout"}
                         }
                     })
                 
-                # Append tool results to history and loop back for "Optimization" phase
+                # Feedback loop: Pass tool data back to AI for final "Optimization"
                 current_history.append({"role": "user", "parts": tool_responses_parts})
                 continue 
             
-            # 5. Extract final text response once all tools are resolved
-            final_text = "".join([p.text for p in model_content.content.parts if p.text])
+            # 4. Final Response Extraction
+            final_text = "".join([p.text for p in parts if getattr(p, 'text', None)])
             
-            # 6. Serialization Loop (Your fix for Pydantic/AWS JSON issues)
+            # 5. SECURE SERIALIZATION (Preventing NoneType/Pydantic Errors)
+            # This ensures the history can be saved in DynamoDB or sent to React
             serializable_history = []
             for entry in current_history:
-                if hasattr(entry, "model_dump"):
+                if hasattr(entry, "to_dict"): # Check for Gemini SDK native dict method
+                    serializable_history.append(entry.to_dict())
+                elif hasattr(entry, "model_dump"): # Check for Pydantic v2
                     dump = entry.model_dump(mode='json')
-                    if "content" in dump:
-                        serializable_history.append(dump["content"])
-                    else:
-                        serializable_history.append(dump)
+                    serializable_history.append(dump.get("content", dump))
                 else:
                     serializable_history.append(entry)
 
-            AgentLogger.log_tool_usage("agent_loop_complete", self.session_id, 0)
-            
             return {
-                "agent_response": final_text,
-                "history": serializable_history, 
-                "error": "None"
+                "agent_response": final_text or "Route optimization complete.",
+                "history": serializable_history
             }
 
         return {
-            "agent_response": "The optimization took too many steps. Please simplify your request.",
-            "error": "Max iterations reached"
+            "agent_response": "Request too complex. Please try a simpler route.",
+            "history": current_history
         }

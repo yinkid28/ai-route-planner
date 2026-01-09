@@ -1,48 +1,37 @@
 import os
 import requests
 import json
-from datetime import datetime
-from dotenv import load_dotenv
-
-load_dotenv()
+from backend.shared.logger import LOG
 
 class DirectionsManager:
     """
     Handles global routing using the high-performance Routes API v2.
-    Replaces the legacy 'googlemaps' client for 2026 standards.
+    Enhanced to include polylines for map rendering.
     """
     def __init__(self):
         self.api_key = os.getenv("GOOGLE_MAPS_API_KEY")
         self.endpoint = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-    def get_route(self, origin, destination, waypoints=None, mode="DRIVE", units="METRIC"):
-        """
-        Calculates routes with traffic-aware ETAs globally.
-        """
+    def get_route(self, origin, destination, mode="DRIVE", units="METRIC"):
         if not self.api_key:
-            return {"error": "Google Maps API Key missing."}
+            return {"status": "error", "message": "Google Maps API Key missing."}
 
         # 1. Prepare Request Body
         payload = {
             "origin": {"address": origin},
             "destination": {"address": destination},
-            "travelMode": mode.upper(),
-            "routingPreference": "TRAFFIC_AWARE",
-            "computeAlternativeRoutes": False,
+            "travelMode": mode.upper() if mode.upper() != "TRANSIT" else "TRANSIT",
+            "routingPreference": "TRAFFIC_AWARE" if mode.upper() == "DRIVE" else None,
             "units": units.upper(),
             "languageCode": "en-US"
         }
 
-        # Handle Intermediate Waypoints
-        if waypoints:
-            payload["intermediates"] = [{"address": w} for w in waypoints]
-
-        # 2. Set Field Mask (Crucial for cost and speed)
-        # We only request the fields we actually use
+        # 2. Updated Field Mask to include the Polyline
+        # We need 'routes.polyline.encodedPolyline' so the frontend can draw the route
         headers = {
             "Content-Type": "application/json",
             "X-Goog-Api-Key": self.api_key,
-            "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.legs.duration,routes.legs.distanceMeters,routes.legs.startLocation,routes.legs.endLocation"
+            "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters"
         }
 
         try:
@@ -50,25 +39,23 @@ class DirectionsManager:
             data = response.json()
 
             if "routes" not in data or not data["routes"]:
-                return {"error": f"No route found: {data.get('error', {}).get('message', 'Unknown error')}"}
+                LOG.error(f"Routing Failed: {data.get('error', {}).get('message', 'No routes found')}")
+                return {"status": "error", "message": "No route could be calculated."}
 
             route = data["routes"][0]
-            processed_legs = []
-
-            # Routes API v2 structures legs slightly differently
-            for leg in route.get('legs', []):
-                processed_legs.append({
-                    "distance": f"{leg['distanceMeters'] / 1000:.1f} km" if units == "METRIC" else f"{leg['distanceMeters'] * 0.000621371:.1f} mi",
-                    "duration": leg['duration'],  # Returns as string like "1200s"
-                    "traffic_status": "Traffic-Aware Analysis Applied"
-                })
+            
+            # Clean up duration: Routes v2 returns "1200s", we want just the number
+            raw_duration = route.get('duration', "0s").replace('s', '')
+            total_duration_sec = int(raw_duration) if raw_duration.isdigit() else 0
 
             return {
                 "status": "success",
-                "total_distance": f"{route['distanceMeters'] / 1000:.1f} km",
-                "total_duration": route['duration'],
-                "legs": processed_legs
+                "total_distance": round(route.get('distanceMeters', 0) / 1000, 2),
+                "total_duration": total_duration_sec,
+                "polyline": route.get("polyline", {}).get("encodedPolyline"),
+                "mode": mode.upper()
             }
 
         except Exception as e:
-            return {"error": f"Routes API Error: {str(e)}"}
+            LOG.error(f"Routes API Exception: {str(e)}")
+            return {"status": "error", "message": str(e)}

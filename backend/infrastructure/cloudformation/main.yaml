@@ -1,0 +1,32 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Master Stack - Global Route Optimizer'
+
+Resources:
+  IAMStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./iam.yaml
+
+  DatabaseStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./dynamodb.yaml
+
+  LambdaStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./lambda.yaml
+      Parameters:
+        RoleArn: !GetAtt IAMStack.Outputs.RoleArn
+        LayerArn: "arn:aws:lambda:region:account:layer:optimizer-layer:1"
+
+  ApiStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./api_gateway.yaml
+      Parameters:
+        LambdaArn: !GetAtt LambdaStack.Outputs.LambdaArn
+
+Outputs:
+  ProductionEndpoint:
+    Value: !GetAtt ApiStack.Outputs.ApiEndpoint
