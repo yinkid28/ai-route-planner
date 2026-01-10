@@ -420,3 +420,59 @@
       width: 100%;
     }
   }
+
+/* --- Sustainability Overlay (CO2 Saved) --- */
+.eco-overlay {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: var(--z-sticky); /* Layers it above the map */
+  pointer-events: none; /* Prevents blocking map clicks */
+}
+
+.eco-card {
+  background: rgba(30, 41, 59, 0.85); /* Slate-900 with transparency */
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(16, 185, 129, 0.3); /* Subtle emerald border */
+  border-radius: var(--radius-xl);
+  padding: var(--spacing-md) var(--spacing-lg);
+  min-width: 180px;
+  box-shadow: var(--shadow-xl);
+  pointer-events: auto; /* Re-enables clicks for the card itself */
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eco-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  color: var(--color-primary); /* Use your theme's emerald/green */
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.eco-value {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  line-height: 1.2;
+}
+
+.eco-card small {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+/* Animation for the card appearing */
+.animate-fadeIn {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}

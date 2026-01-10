@@ -1,210 +1,127 @@
 // src/pages/Dashboard.jsx
-// Main dashboard with map view, route input panel, and chat integration
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useMap, Map } from '@vis.gl/react-google-maps'; 
+import polyline from '@mapbox/polyline'; 
 import Icon from '../components/Common/Icon';
 import Button from '../components/Common/Button';
 import Input from '../components/Common/Input';
 import ChatInterface from '../components/Chat/ChatContainer';
 import './Dashboard.css';
 
+const RoutePath = ({ encodedPolyline }) => {
+  const map = useMap();
+  
+  useMemo(() => {
+    if (!map || !encodedPolyline) return;
+
+    const path = polyline.decode(encodedPolyline).map(([lat, lng]) => ({ lat, lng }));
+
+    const flightPath = new window.google.maps.Polyline({
+      path: path,
+      geodesic: true,
+      strokeColor: "#10b981",
+      strokeOpacity: 1.0,
+      strokeWeight: 5,
+    });
+
+    flightPath.setMap(map);
+
+    const bounds = new window.google.maps.LatLngBounds();
+    path.forEach(coord => bounds.extend(coord));
+    map.fitBounds(bounds);
+
+    return () => flightPath.setMap(null);
+  }, [map, encodedPolyline]);
+
+  return null;
+};
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [mapCenter, setMapCenter] = useState({ lat: 6.5244, lng: 3.3792 });
+  const [activeRoute, setActiveRoute] = useState(null); 
+  const [ecoMetrics, setEcoMetrics] = useState(null);   
   const [startLocation, setStartLocation] = useState('');
   const [destination, setDestination] = useState('');
   const [routeQuery, setRouteQuery] = useState('');
 
+  useEffect(() => {
+    if ("geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (p) => setMapCenter({ lat: p.coords.latitude, lng: p.coords.longitude }),
+        () => console.warn("Using fallback center.")
+      );
+    }
+  }, []);
+
+  const handleRouteUpdate = (data) => {
+    if (data.mapContext?.polyline) {
+      setActiveRoute(data.mapContext.polyline);
+    }
+    if (data.routeData) {
+      setEcoMetrics(data.routeData);
+    }
+  };
+
   const handleFindRoute = () => {
     if (startLocation && destination) {
-      // Create query message
-      const query = `I need to plan a route from ${startLocation} to ${destination}. Please help me find the best options.`;
-      setRouteQuery(query);
-      // Open chat with the query
+      setRouteQuery(`Route from ${startLocation} to ${destination}`);
       setChatOpen(true);
     }
   };
 
-  const handleLogout = () => {
-    // Clear any stored auth data
-    localStorage.removeItem('authToken');
-    sessionStorage.clear();
-    // Navigate to home
-    navigate('/');
-  };
-
   return (
     <div className="dashboard">
-      {/* Menu Button - Top Left */}
-      <button 
-        className="menu-trigger"
-        onClick={() => setMenuOpen(true)}
-      >
-        <Icon name="menu" size={24} />
-      </button>
+      <button className="menu-trigger" onClick={() => setMenuOpen(true)}><Icon name="menu" size={24} /></button>
 
-      {/* Map Placeholder */}
       <div className="map-container">
-        <div className="map-placeholder">
-          <Icon name="map" size={64} color="var(--color-text-secondary)" />
-          <p>Map View</p>
-          <small>Map integration coming soon</small>
-        </div>
-        
-        {/* Route visualization would go here */}
-        <div className="route-path">
-          {/* Dashed line showing route */}
-        </div>
-      </div>
+        <Map center={mapCenter} defaultZoom={12} mapId="OPT_ROUTE_MAP" disableDefaultUI={true} gestureHandling={'greedy'}>
+          {activeRoute && <RoutePath encodedPolyline={activeRoute} />}
+        </Map>
 
-      {/* Route Input Panel - Bottom Left */}
-      <div className="route-input-panel">
-        <div className="panel-header">
-          <h3>Plan Your Route</h3>
-        </div>
-
-        <div className="panel-content">
-          <Input
-            label="Starting Point"
-            placeholder="Enter starting location"
-            value={startLocation}
-            onChange={(e) => setStartLocation(e.target.value)}
-            icon={<Icon name="location" size={20} />}
-            iconPosition="left"
-            fullWidth
-          />
-
-          <Input
-            label="Destination"
-            placeholder="Tap to ask AI assistant"
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            icon={<Icon name="navigation" size={20} />}
-            iconPosition="left"
-            fullWidth
-          />
-
-          <Button
-            variant="primary"
-            size="lg"
-            fullWidth
-            onClick={handleFindRoute}
-            disabled={!startLocation || !destination}
-            icon={<Icon name="search" size={20} />}
-          >
-            Find Route
-          </Button>
-        </div>
-      </div>
-
-      {/* Floating Action Buttons - Right Side */}
-      <div className="floating-actions">
-        {/* Add Waypoint Button */}
-        <button className="fab fab-secondary" title="Add waypoint">
-          <Icon name="plus" size={24} />
-        </button>
-        
-        {/* Chat/AI Assistant Button - Bottom Right */}
-        <button 
-          className="fab fab-chat" 
-          title="AI Assistant"
-          onClick={() => setChatOpen(!chatOpen)}
-        >
-          <Icon name="message" size={24} />
-          {chatOpen && <span className="fab-indicator" />}
-        </button>
-      </div>
-
-      {/* Chat Panel Overlay */}
-      {chatOpen && (
-        <>
-          <div className="chat-backdrop" onClick={() => setChatOpen(false)} />
-          <div className="chat-panel animate-slideInRight">
-            <div className="chat-panel-header">
-              <h3>AI Route Assistant</h3>
-              <button className="close-btn" onClick={() => setChatOpen(false)}>
-                <Icon name="close" size={24} />
-              </button>
-            </div>
-            <div className="chat-panel-content">
-              <ChatInterface initialMessage={routeQuery} />
+        {ecoMetrics && (
+          <div className="eco-overlay animate-fadeIn">
+            <div className="eco-card">
+              <div className="eco-header"><Icon name="leaf" size={16} /><span>CO₂ SAVED</span></div>
+              <div className="eco-value">{ecoMetrics.total_co2_kg} kg</div>
+              <small>{ecoMetrics.sustainability_rating}</small>
             </div>
           </div>
-        </>
+        )}
+      </div>
+
+      <div className="route-input-panel">
+        <div className="panel-header"><h3>Plan Your Route</h3></div>
+        <div className="panel-content">
+          <Input label="Starting Point" value={startLocation} onChange={(e) => setStartLocation(e.target.value)} fullWidth />
+          <Input label="Destination" value={destination} onChange={(e) => setDestination(e.target.value)} fullWidth />
+          <Button variant="primary" fullWidth onClick={handleFindRoute} disabled={!startLocation || !destination}>Find Route</Button>
+        </div>
+      </div>
+
+      {chatOpen && (
+        <div className="chat-panel animate-slideInRight">
+          <div className="chat-panel-header"><h3>AI Route Assistant</h3><button onClick={() => setChatOpen(false)}><Icon name="close" size={24} /></button></div>
+          <div className="chat-panel-content">
+            <ChatInterface initialMessage={routeQuery} onRouteUpdate={handleRouteUpdate} />
+          </div>
+        </div>
       )}
 
-      {/* Sidebar Menu Overlay */}
       {menuOpen && (
         <>
           <div className="backdrop" onClick={() => setMenuOpen(false)} />
           <div className="sidebar animate-slideInLeft">
-            <div className="sidebar-header">
-              <h2>OptiRoute AI</h2>
-              <button className="close-btn" onClick={() => setMenuOpen(false)}>
-                <Icon name="close" size={24} />
-              </button>
-            </div>
-
+            <div className="sidebar-header"><h2>OptiRoute AI</h2><button onClick={() => setMenuOpen(false)}><Icon name="close" size={24} /></button></div>
             <nav className="sidebar-nav">
-              <button className="nav-item" onClick={() => {
-                setMenuOpen(false);
-                navigate('/profile');
-              }}>
-                <Icon name="user" size={24} color="var(--color-primary)" />
-                <span>User Profile</span>
-                <Icon name="chevronRight" size={20} />
-              </button>
-
-              <button className="nav-item" onClick={() => {
-                setMenuOpen(false);
-                navigate('/routes');
-              }}>
-                <Icon name="route" size={24} color="var(--color-primary)" />
-                <span>Recent Routes</span>
-                <Icon name="chevronRight" size={20} />
-              </button>
-
-              <button className="nav-item" onClick={() => {
-                setMenuOpen(false);
-                navigate('/locations');
-              }}>
-                <Icon name="bookmark" size={24} color="var(--color-primary)" />
-                <span>Saved Locations</span>
-                <Icon name="chevronRight" size={20} />
-              </button>
-
-              <button className="nav-item" onClick={() => {
-                setMenuOpen(false);
-                navigate('/credits');
-              }}>
-                <Icon name="credit" size={24} color="var(--color-primary)" />
-                <span>Account Credits</span>
-                <Icon name="chevronRight" size={20} />
-              </button>
-
-              <button className="nav-item" onClick={() => {
-                setMenuOpen(false);
-                navigate('/settings');
-              }}>
-                <Icon name="settings" size={24} color="var(--color-primary)" />
-                <span>System Settings</span>
-                <Icon name="chevronRight" size={20} />
-              </button>
-
-              {/* Divider */}
+              <button className="nav-item" onClick={() => navigate('/profile')}><span>User Profile</span></button>
+              <button className="nav-item" onClick={() => navigate('/routes')}><span>Recent Routes</span></button>
               <div className="nav-divider" />
-
-              {/* Logout Button */}
-              <button className="nav-item nav-item-danger" onClick={handleLogout}>
-                <Icon name="arrowLeft" size={24} color="var(--color-error)" />
-                <span>Logout</span>
-              </button>
+              <button className="nav-item nav-item-danger" onClick={() => navigate('/')}><span>Logout</span></button>
             </nav>
-
-            <div className="sidebar-footer">
-              <p>Version 1.0.0</p>
-            </div>
           </div>
         </>
       )}
