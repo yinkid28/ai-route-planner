@@ -42,12 +42,12 @@ class SustainabilityAnalyzer:
 
 class ToolOrchestrator:
     def __init__(self):
-        self.directions_manager = DirectionsManager()
+        #self.directions_manager = DirectionsManager()
         self.sustainability = SustainabilityAnalyzer()
         
         # Registry maps Gemini tool names to internal methods
         self.registry = {
-            "get_route": self.directions_manager.get_route,
+            "get_route": DirectionsManager.calculate_route,
             "search_local_context": handle_web_search,
             "analyze_sustainability": self.sustainability.calculate_co2
         }
