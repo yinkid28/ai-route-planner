@@ -29,9 +29,10 @@ class TravelAgent:
         # Add the actual user request
         current_history.append({"role": "user", "parts": [{"text": user_input}]})
         
-        # Track tool results to pass to frontend
+        # Track tool results AND final response text
         route_data = None
         sustainability_data = None
+        final_response_text = None  # ✅ NEW: Track the detailed response
         
         iteration = 0
         while iteration < self.max_iterations:
@@ -82,34 +83,33 @@ class TravelAgent:
                 
                 # Feedback loop: Pass tool data back to AI for final "Optimization"
                 current_history.append({"role": "user", "parts": tool_responses_parts})
-                continue 
+                continue  # ✅ Go to next iteration to get the detailed response
             
-            # 5. Final Response Extraction
-            final_text = "".join([p.text for p in parts if getattr(p, 'text', None)])
+            # 5. ✅ NEW: Extract and SAVE the detailed text response
+            text_from_parts = "".join([p.text for p in parts if getattr(p, 'text', None)])
+            if text_from_parts:
+                final_response_text = text_from_parts  # ✅ Capture the detailed response
+                LOG.info(f"Captured final response (length: {len(text_from_parts)})")
             
-            # 6. SECURE SERIALIZATION (Preventing NoneType/Pydantic Errors)
-            serializable_history = []
-            for entry in current_history:
-                if hasattr(entry, "to_dict"):
-                    serializable_history.append(entry.to_dict())
-                elif hasattr(entry, "model_dump"):
-                    dump = entry.model_dump(mode='json')
-                    serializable_history.append(dump.get("content", dump))
-                else:
-                    serializable_history.append(entry)
+            # ✅ NEW: Break out of loop since we have the final answer (no tool calls)
+            break
 
-            # 7. Return with structured route data for frontend
-            return {
-                "agent_response": final_text or "Route optimization complete.",
-                "history": serializable_history,
-                "route_data": route_data,  # ✅ Contains distance, duration, polyline
-                "map_context": route_data.get("polyline") if route_data else None,  # ✅ Polyline for map
-                "sustainability_data": sustainability_data
-            }
+        # 6. SECURE SERIALIZATION (moved outside while loop)
+        serializable_history = []
+        for entry in current_history:
+            if hasattr(entry, "to_dict"):
+                serializable_history.append(entry.to_dict())
+            elif hasattr(entry, "model_dump"):
+                dump = entry.model_dump(mode='json')
+                serializable_history.append(dump.get("content", dump))
+            else:
+                serializable_history.append(entry)
 
+        # 7. Return with structured route data for frontend
         return {
-            "agent_response": "Request too complex. Please try a simpler route.",
-            "history": current_history,
-            "route_data": None,
-            "map_context": None
+            "agent_response": final_response_text or "Route optimization complete.",
+            "history": serializable_history,
+            "route_data": route_data,
+            "map_context": route_data.get("polyline") if route_data else None,
+            "sustainability_data": sustainability_data
         }
