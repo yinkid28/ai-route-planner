@@ -10,29 +10,27 @@ class TravelAgent:
         self.tools = ToolOrchestrator()
         self.session_id = session_id
         self.max_iterations = 5 
-        
 
     def process_request(self, user_input, history=None):
         """
         Reasoning loop for the Global Route Optimizer.
-        Ensures tools are called and results are serialized for AWS/React.
+        Handles Gemini 3 'Thought' parts and multi-turn tool calling.
         """
         current_history = history or []
 
         # Add the actual user request
         current_history.append({"role": "user", "parts": [{"text": user_input}]})
         
-        # Track tool results AND final response text
         route_data = None
         sustainability_data = None
-        final_response_text = None
+        final_response_text = ""
         
         iteration = 0
         while iteration < self.max_iterations:
             iteration += 1
             LOG.info(f"🔄 Starting iteration {iteration}")
             
-            # 2. Call Gemini SDK - NOW RETURNS A DICTIONARY
+            # 1. Call Gemini SDK
             response_dict = self.llm.get_chat_response(current_history)
             
             if not response_dict or not response_dict.get("candidate"):
@@ -44,85 +42,75 @@ class TravelAgent:
                     "map_context": None
                 }
 
-            # 3. Extract the candidate and tool result
-            model_content = response_dict["candidate"]
+            model_content = response_dict["candidate"].content
             tool_result = response_dict.get("tool_result")
             tool_name = response_dict.get("tool_name")
             
-            LOG.info(f"Tool name: {tool_name}, Tool result exists: {tool_result is not None}")
-            
-            # Store tool results for final response
+            # Store tool results
             if tool_result:
                 if tool_name == "get_route":
                     route_data = tool_result
-                    LOG.info(f"✅ Stored route_data")
                 elif tool_name == "analyze_sustainability":
                     sustainability_data = tool_result
-                    LOG.info(f"✅ Stored sustainability_data")
             
-            # 4. Handle Tool Calls via model_dump for safe access
-            parts = getattr(model_content, 'parts', [])
-            LOG.info(f"Number of parts in response: {len(parts)}")
+            # 2. Extract parts (Gemini 3 may return 'text', 'thought', or 'function_call')
+            parts = model_content.parts
+            LOG.info(f"Iteration {iteration}: Received {len(parts)} parts.")
             
-            tool_calls = [p.function_call for p in parts if getattr(p, 'function_call', None)]
-            LOG.info(f"Number of tool calls detected: {len(tool_calls)}")
-            
-            # Save the model's response to history immediately
+            # Save the model's full content (including thoughts/signatures) to history
             current_history.append(model_content)
             
-            if tool_calls:
-                LOG.info(f"🔧 Processing {len(tool_calls)} tool call(s)")
-                tool_responses_parts = []
-                for call in tool_calls:
-                    # Execute tool via tool_orchestrator
+            has_tool_call = False
+            iteration_text = ""
+
+            for part in parts:
+                # Handle Text
+                if hasattr(part, 'text') and part.text:
+                    iteration_text += part.text
+                
+                # Handle Tool Calls
+                if hasattr(part, 'function_call') and part.function_call:
+                    has_tool_call = True
+                    call = part.function_call
+                    LOG.info(f"🔧 Executing tool: {call.name}")
+                    
                     result = self.tools.execute_tool(call.name, call.args, self.session_id)
                     
-                    tool_responses_parts.append({
-                        "function_response": {
-                            "name": call.name,
-                            "response": result or {"status": "error", "message": "Tool timeout"}
-                        }
+                    # Pass the tool result back in the next turn
+                    current_history.append({
+                        "role": "user", 
+                        "parts": [{
+                            "function_response": {
+                                "name": call.name,
+                                "response": result or {"status": "error", "message": "Tool timeout"}
+                            }
+                        }]
                     })
-                
-                # Feedback loop: Pass tool data back to AI for final "Optimization"
-                current_history.append({"role": "user", "parts": tool_responses_parts})
-                LOG.info("📤 Tool results sent back to Gemini, continuing to next iteration")
-                continue  # ✅ Go to next iteration to get the detailed response
-            
-            # 5. ✅ Extract text (no more tool calls, this is the final response)
-            LOG.info(f"📝 No tool calls detected. Extracting final text from {len(parts)} parts")
-            
-            text_from_parts = "".join([p.text for p in parts if getattr(p, 'text', None)])
-            LOG.info(f"Extracted text length: {len(text_from_parts)}")
-            
-            if text_from_parts:
-                LOG.info(f"Text preview (first 200 chars): {text_from_parts[:200]}")
-                final_response_text = text_from_parts
-                LOG.info(f"✅ Captured final response (total length: {len(text_from_parts)} characters)")
-            else:
-                LOG.warning("⚠️ No text found in parts! Parts content:")
-                for i, part in enumerate(parts):
-                    LOG.warning(f"  Part {i}: {type(part)} - has text attr: {hasattr(part, 'text')}")
-            
-            # Break out of loop since we have the final answer
-            LOG.info("🛑 Breaking out of loop")
-            break
 
-        # 6. SECURE SERIALIZATION (moved outside while loop)
-        LOG.info("📦 Serializing history")
+            # If the model provided text, accumulate it
+            if iteration_text:
+                final_response_text += iteration_text
+                LOG.info(f"✅ Captured text from iteration {iteration}")
+
+            # 3. Decide whether to continue or finish
+            if not has_tool_call:
+                LOG.info("🛑 No more tool calls detected. Ending loop.")
+                break
+            else:
+                LOG.info("📤 Tool call processed. Continuing to next turn for synthesis.")
+                continue
+
+        # 4. SECURE SERIALIZATION (Ensure Pydantic objects are dicts for JSON)
         serializable_history = []
         for entry in current_history:
             if hasattr(entry, "to_dict"):
                 serializable_history.append(entry.to_dict())
             elif hasattr(entry, "model_dump"):
-                dump = entry.model_dump(mode='json')
-                serializable_history.append(dump.get("content", dump))
+                serializable_history.append(entry.model_dump(mode='json'))
             else:
                 serializable_history.append(entry)
 
-        # 7. Return with structured route data for frontend
-        LOG.info(f"📤 Returning response. Final text exists: {final_response_text is not None}, Route data exists: {route_data is not None}")
-        
+        # 5. Return structured data
         return {
             "agent_response": final_response_text or "Route optimization complete.",
             "history": serializable_history,
