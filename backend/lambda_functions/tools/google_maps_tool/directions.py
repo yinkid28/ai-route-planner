@@ -8,12 +8,13 @@ class DirectionsManager:
     Handles global routing using the high-performance Routes API v2.
     Enhanced to include polylines for map rendering.
     """
-    def __init__(self):
-        self.api_key = os.getenv("GOOGLE_MAPS_API_KEY")
-        self.endpoint = "https://routes.googleapis.com/directions/v2:computeRoutes"
+    
+    @staticmethod
+    def calculate_route(origin, destination, mode="DRIVE", units="METRIC"):
+        api_key = os.getenv("GOOGLE_MAPS_API_KEY")
+        endpoint = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-    def get_route(self, origin, destination, mode="DRIVE", units="METRIC"):
-        if not self.api_key:
+        if not api_key:
             return {"status": "error", "message": "Google Maps API Key missing."}
 
         # 1. Prepare Request Body
@@ -26,16 +27,15 @@ class DirectionsManager:
             "languageCode": "en-US"
         }
 
-        # 2. Updated Field Mask to include the Polyline
-        # We need 'routes.polyline.encodedPolyline' so the frontend can draw the route
+        # 2. Field Mask to include the Polyline
         headers = {
             "Content-Type": "application/json",
-            "X-Goog-Api-Key": self.api_key,
-            "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.duration,routes.legs.distanceMeters"
+            "X-Goog-Api-Key": api_key,
+            "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline"
         }
 
         try:
-            response = requests.post(self.endpoint, json=payload, headers=headers, timeout=10)
+            response = requests.post(endpoint, json=payload, headers=headers, timeout=10)
             data = response.json()
 
             if "routes" not in data or not data["routes"]:
@@ -44,10 +44,10 @@ class DirectionsManager:
 
             route = data["routes"][0]
             
-            # Clean up duration: Routes v2 returns "1200s", we want just the number
             raw_duration = route.get('duration', "0s").replace('s', '')
             total_duration_sec = int(raw_duration) if raw_duration.isdigit() else 0
 
+            # This return object MUST match what your GeminiClient expects
             return {
                 "status": "success",
                 "total_distance": round(route.get('distanceMeters', 0) / 1000, 2),

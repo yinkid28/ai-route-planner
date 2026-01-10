@@ -1,31 +1,27 @@
 #!/bin/bash
 
 # Configuration
-LAYER_NAME="global_optimizer_layer"
-ZIP_FILE="layer_package.zip"
-PYTHON_VERSION="3.11" # Ensure this matches your Lambda runtime
+FUNCTION_NAME="GlobalRouteOptimizer"
+LAYER_NAME="optimizer_layer"
+PYTHON_VERSION="3.11"
+ZIP_FILE="function.zip"
+LAYER_ZIP="layer.zip"
 
-echo "🚀 Starting Backend Layer Build..."
+echo "🚀 Deploying Python 3.11 Backend to AWS..."
 
-# 1. Clean previous builds
-rm -rf layer_build $ZIP_FILE
-mkdir -p layer_build/python
+# 1. Package the Dependencies (The Layer)
+rm -rf build_layer $LAYER_ZIP
+mkdir -p build_layer/python
+pip install --platform manylinux2014_x86_64 --target build_layer/python --implementation cp --python-version $PYTHON_VERSION --only-binary=:all: -r requirements.txt
+cd build_layer && zip -r ../$LAYER_ZIP . && cd ..
 
-# 2. Install dependencies for Linux architecture
-# We use --platform to ensure compatibility even if you're on Windows/Mac
-pip install \
-    --platform manylinux2014_x86_64 \
-    --target=layer_build/python \
-    --implementation cp \
-    --python-version $PYTHON_VERSION \
-    --only-binary=:all: \
-    --upgrade \
-    -r requirements.txt
+# 2. Package the Source Code
+rm -f $ZIP_FILE
+zip -r $ZIP_FILE backend/ -x "*.pyc" "__pycache__/*"
 
-# 3. Zip the layer
-cd layer_build
-zip -r ../$ZIP_FILE .
-cd ..
+# 3. Push to AWS
+LAYER_ARN=$(aws lambda publish-layer-version --layer-name $LAYER_NAME --zip-file fileb://$LAYER_ZIP --compatible-runtimes python$PYTHON_VERSION --query 'LayerVersionArn' --output text)
+aws lambda update-function-code --function-name $FUNCTION_NAME --zip-file fileb://$ZIP_FILE
+aws lambda update-function-configuration --function-name $FUNCTION_NAME --layers $LAYER_ARN
 
-echo "✅ Build Complete: $ZIP_FILE"
-echo "👉 Upload this ZIP as a 'Custom Layer' in the AWS Lambda Console."
+echo "✅ Deployment Complete! Newest code is now live on Lambda."
