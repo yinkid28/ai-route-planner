@@ -17,7 +17,7 @@ def handle_web_search(params: dict) -> dict:
     try:
         # Use 1.5-Flash for high-speed grounding in Python 3.11
         response = client.models.generate_content(
-            model="gemini-1.5-flash",
+            model="gemini-3-flash-preview",
             contents=f"Provide a brief summary of travel impacts, traffic alerts, or weather for: {query}",
             config={
                 "tools": [{"google_search": {}}]

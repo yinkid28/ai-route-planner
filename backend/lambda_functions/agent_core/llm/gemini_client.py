@@ -5,9 +5,9 @@ from google.genai import types
 class GeminiClient:
     def __init__(self):
         # Initialize the Gen AI Client with API Key from environment
-        self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"), http_options={'api_version': 'v1beta'})
         # Using the latest Gemini 3 Flash model
-        self.model_id = "gemini-1.5-flash" # Stable version for current SDKs
+        self.model_id = "gemini-3-flash-preview" # Stable version for current SDKs
         
         # --- MULTI-TOOL CONFIGURATION ---
         self.tools = [
