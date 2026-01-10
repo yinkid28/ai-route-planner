@@ -104,7 +104,8 @@ class GeminiClient:
                     tool_result = DirectionsManager.calculate_route(
                         origin=call.args["origin"],
                         destination=call.args["destination"],
-                        mode=call.args.get("mode", "DRIVE")
+                        mode=call.args.get("mode", "DRIVE"),
+                        units=call.args.get("units", "METRIC")
                     )
                 
                 # Step 4: The 'Second Turn' to send data back to Gemini
