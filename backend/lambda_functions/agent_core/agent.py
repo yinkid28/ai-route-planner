@@ -11,7 +11,6 @@ class TravelAgent:
         self.tools = ToolOrchestrator()
         self.session_id = session_id
         self.max_iterations = 5 
-        self.system_instruction = get_system_instruction()
         
 
     def process_request(self, user_input, history=None):
