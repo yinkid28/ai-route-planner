@@ -2,6 +2,7 @@ import json
 import time
 from backend.lambda_functions.agent_core.llm.gemini_client import GeminiClient
 from backend.lambda_functions.agent_core.tool_orchestrator import ToolOrchestrator
+from backend.lambda_functions.agent_core.llm.prompts import get_system_instruction
 from backend.shared.logger import LOG
 
 class TravelAgent:
@@ -10,14 +11,8 @@ class TravelAgent:
         self.tools = ToolOrchestrator()
         self.session_id = session_id
         self.max_iterations = 5 
+        self.system_instruction = get_system_instruction()
         
-        # Grounding instruction to ensure the AI uses your tools
-        self.system_instruction = (
-            "You are the Global Route Optimizer AI. Mission: time-efficient, cost-effective, sustainable routes.\n"
-            "1. MULTI-MODAL: Compare at least two methods.\n"
-            "2. SUSTAINABILITY: Use the 'analyze_sustainability' tool for every route.\n"
-            "3. DATA: Use 'get_route' for distances. Present: 'Recommended', 'Alternative', 'Insights'."
-        )
 
     def process_request(self, user_input, history=None):
         """

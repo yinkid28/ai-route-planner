@@ -14,7 +14,7 @@ class GeminiClient:
         )
         self.model_id = "gemini-3-flash-preview" 
         
-        # Tool declarations
+        # Tool declarations 
         self.tools = [
             types.Tool(
                 function_declarations=[
