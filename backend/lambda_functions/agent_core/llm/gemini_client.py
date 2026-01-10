@@ -2,20 +2,27 @@ import os
 from google import genai
 from google.genai import types
 from backend.lambda_functions.agent_core.llm.prompts import get_system_instruction
-from backend.shared.logger import LOG # ✅ FIX: Import at the top to avoid Scoping Error
+from backend.shared.logger import LOG
+
 
 class GeminiClient:
+    """
+    Thin Gemini 3 client.
+    - Registers tools
+    - Sends conversation history
+    - Returns raw model output
+    - NEVER executes tools
+    """
+
     def __init__(self):
-        """
-        Initializes the Gemini 3 Flash client and defines tool schemas.
-        """
         self.client = genai.Client(
-            api_key=os.getenv("GEMINI_API_KEY"), 
-            http_options={'api_version': 'v1beta'}
+            api_key=os.getenv("GEMINI_API_KEY"),
+            http_options={"api_version": "v1beta"}
         )
-        self.model_id = "gemini-3-flash-preview" 
-        
-        # Tool declarations 
+
+        self.model_id = "gemini-3-flash-preview"
+
+        # Tool declarations (schemas ONLY – no execution here)
         self.tools = [
             types.Tool(
                 function_declarations=[
@@ -25,10 +32,16 @@ class GeminiClient:
                         parameters={
                             "type": "object",
                             "properties": {
-                                "origin": {"type": "string", "description": "Starting location"},
-                                "destination": {"type": "string", "description": "Destination location"},
+                                "origin": {
+                                    "type": "string",
+                                    "description": "Starting location"
+                                },
+                                "destination": {
+                                    "type": "string",
+                                    "description": "Destination location"
+                                },
                                 "mode": {
-                                    "type": "string", 
+                                    "type": "string",
                                     "enum": ["DRIVE", "WALK", "BICYCLE", "TRANSIT"],
                                     "description": "Transport mode"
                                 }
@@ -43,12 +56,19 @@ class GeminiClient:
                             "type": "object",
                             "properties": {
                                 "mode": {
-                                    "type": "string", 
-                                    "enum": ["DRIVE", "TRAIN", "FLIGHT", "BUS", "WALK", "BICYCLE"],
+                                    "type": "string",
+                                    "enum": [
+                                        "DRIVE",
+                                        "TRAIN",
+                                        "FLIGHT",
+                                        "BUS",
+                                        "WALK",
+                                        "BICYCLE"
+                                    ],
                                     "description": "The method of transportation"
                                 },
                                 "distance_km": {
-                                    "type": "number", 
+                                    "type": "number",
                                     "description": "The distance in kilometers"
                                 }
                             },
@@ -61,87 +81,44 @@ class GeminiClient:
 
     def get_chat_response(self, history):
         """
-        Processes conversation history and executes the tool calling loop.
+        Sends conversation history to Gemini and returns the raw candidate.
+        Tool execution is handled entirely by the agent.
         """
-        # ✅ FIX: Temperature 1.0 + Master Prompt for detailed responses
+
         config = types.GenerateContentConfig(
-            tools=self.tools,
             system_instruction=get_system_instruction(),
+            tools=self.tools,
             temperature=1.0,
             tool_config=types.ToolConfig(
-                function_calling_config=types.FunctionCallingConfig(mode="AUTO")
+                function_calling_config=types.FunctionCallingConfig(
+                    mode="AUTO"
+                )
             )
         )
-        
+
         try:
-            # Turn 1: Initial call to detect if a tool is needed
             response = self.client.models.generate_content(
                 model=self.model_id,
                 contents=history,
                 config=config
             )
-            
+
             if not response.candidates:
-                return {"candidate": None, "tool_result": None, "tool_name": None}
-                
+                LOG.error("Gemini returned no candidates.")
+                return {"candidate": None}
+
             candidate = response.candidates[0]
-            
-            # Use next() to find the first part containing a function_call
-            function_call_part = next(
-                (p for p in candidate.content.parts if p.function_call), None
+
+            LOG.info(
+                f"Gemini response received with "
+                f"{len(candidate.content.parts)} parts."
             )
 
-            if function_call_part:
-                call = function_call_part.function_call
-                
-                # Import your service manager
-                from backend.lambda_functions.tools.google_maps_tool.directions import DirectionsManager
+            return {"candidate": candidate}
 
-                tool_result = None
-
-                # Execute the local Python function
-                if call.name == "get_route":
-                    tool_result = DirectionsManager.calculate_route(
-                        origin=call.args["origin"],
-                        destination=call.args["destination"],
-                        mode=call.args.get("mode", "DRIVE")
-                    )
-                
-                if tool_result:
-                    # ✅ FIX: Preserve the "Thought Signature" by passing candidate.content
-                    # Gemini 3 requires the model's 'thinking' state to generate the next turn.
-                    final_response = self.client.models.generate_content(
-                        model=self.model_id,
-                        contents=history + [
-                            candidate.content, # Contains function_call AND thought_signature
-                            types.Content(
-                                role="tool",
-                                parts=[types.Part.from_function_response(
-                                    name=call.name,
-                                    response={"result": tool_result}
-                                )]
-                            )
-                        ],
-                        config=config
-                    )
-                    
-                    final_candidate = final_response.candidates[0]
-                    LOG.info(f"Final response parts count: {len(final_candidate.content.parts)}")
-                    
-                    return {
-                        "candidate": final_candidate,
-                        "tool_result": tool_result,
-                        "tool_name": call.name
-                    }
-
-            # If no tool was called
-            return {"candidate": candidate, "tool_result": None, "tool_name": None}
-            
         except Exception as e:
-            LOG.error(f"Gemini API Loop Error: {str(e)}") # LOG is now safe to use
+            LOG.error(f"Gemini API error: {str(e)}")
             return {
                 "candidate": None,
-                "tool_result": None,
-                "tool_name": None,
                 "error": str(e)
             }
