@@ -34,18 +34,38 @@ class TravelAgent:
         # Add the actual user request
         current_history.append({"role": "user", "parts": [{"text": user_input}]})
         
+        # Track tool results to pass to frontend
+        route_data = None
+        sustainability_data = None
+        
         iteration = 0
         while iteration < self.max_iterations:
             iteration += 1
             
-            # 2. Call Gemini SDK
-            model_content = self.llm.get_chat_response(current_history)
+            # 2. Call Gemini SDK - NOW RETURNS A DICTIONARY
+            response_dict = self.llm.get_chat_response(current_history)
             
-            if not model_content:
-                return {"agent_response": "The routing engine is unresponsive.", "history": current_history}
+            if not response_dict or not response_dict.get("candidate"):
+                return {
+                    "agent_response": "The routing engine is unresponsive.", 
+                    "history": current_history,
+                    "route_data": None,
+                    "map_context": None
+                }
 
-            # 3. Handle Tool Calls via model_dump for safe access
-            # We check for parts that contain function_calls
+            # 3. Extract the candidate and tool result
+            model_content = response_dict["candidate"]
+            tool_result = response_dict.get("tool_result")
+            tool_name = response_dict.get("tool_name")
+            
+            # Store tool results for final response
+            if tool_result:
+                if tool_name == "get_route":
+                    route_data = tool_result
+                elif tool_name == "analyze_sustainability":
+                    sustainability_data = tool_result
+            
+            # 4. Handle Tool Calls via model_dump for safe access
             parts = getattr(model_content, 'parts', [])
             tool_calls = [p.function_call for p in parts if getattr(p, 'function_call', None)]
             
@@ -69,27 +89,32 @@ class TravelAgent:
                 current_history.append({"role": "user", "parts": tool_responses_parts})
                 continue 
             
-            # 4. Final Response Extraction
+            # 5. Final Response Extraction
             final_text = "".join([p.text for p in parts if getattr(p, 'text', None)])
             
-            # 5. SECURE SERIALIZATION (Preventing NoneType/Pydantic Errors)
-            # This ensures the history can be saved in DynamoDB or sent to React
+            # 6. SECURE SERIALIZATION (Preventing NoneType/Pydantic Errors)
             serializable_history = []
             for entry in current_history:
-                if hasattr(entry, "to_dict"): # Check for Gemini SDK native dict method
+                if hasattr(entry, "to_dict"):
                     serializable_history.append(entry.to_dict())
-                elif hasattr(entry, "model_dump"): # Check for Pydantic v2
+                elif hasattr(entry, "model_dump"):
                     dump = entry.model_dump(mode='json')
                     serializable_history.append(dump.get("content", dump))
                 else:
                     serializable_history.append(entry)
 
+            # 7. Return with structured route data for frontend
             return {
                 "agent_response": final_text or "Route optimization complete.",
-                "history": serializable_history
+                "history": serializable_history,
+                "route_data": route_data,  # ✅ Contains distance, duration, polyline
+                "map_context": route_data.get("polyline") if route_data else None,  # ✅ Polyline for map
+                "sustainability_data": sustainability_data
             }
 
         return {
             "agent_response": "Request too complex. Please try a simpler route.",
-            "history": current_history
+            "history": current_history,
+            "route_data": None,
+            "map_context": None
         }

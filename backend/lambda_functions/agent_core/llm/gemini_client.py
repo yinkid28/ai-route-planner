@@ -61,7 +61,7 @@ class GeminiClient:
     def get_chat_response(self, history):
         """
         Processes conversation history and executes the tool calling loop.
-        This loop is critical to filling the 'null' map data.
+        Returns both the agent's response AND the structured tool result data.
         """
         config = types.GenerateContentConfig(
             tools=self.tools,
@@ -80,7 +80,11 @@ class GeminiClient:
             )
             
             if not response.candidates:
-                return None
+                return {
+                    "candidate": None,
+                    "tool_result": None,
+                    "tool_name": None
+                }
                 
             candidate = response.candidates[0]
             
@@ -100,7 +104,7 @@ class GeminiClient:
 
                 # Step 3: Execute the local Python function
                 if call.name == "get_route":
-                    # Synchronize name: calling 'calculate_route' from your direction.py
+                    # Call the static method directly
                     tool_result = DirectionsManager.calculate_route(
                         origin=call.args["origin"],
                         destination=call.args["destination"],
@@ -125,11 +129,27 @@ class GeminiClient:
                         ],
                         config=config
                     )
-                    return final_response.candidates[0]
+                    
+                    # ✅ Return BOTH the natural language response AND the structured data
+                    return {
+                        "candidate": final_response.candidates[0],
+                        "tool_result": tool_result,
+                        "tool_name": call.name
+                    }
 
-            return candidate
+            # If no tool was called, return just the candidate
+            return {
+                "candidate": candidate,
+                "tool_result": None,
+                "tool_name": None
+            }
             
         except Exception as e:
             from backend.shared.logger import LOG
             LOG.error(f"Gemini API Loop Error: {str(e)}")
-            return None
+            return {
+                "candidate": None,
+                "tool_result": None,
+                "tool_name": None,
+                "error": str(e)
+            }
