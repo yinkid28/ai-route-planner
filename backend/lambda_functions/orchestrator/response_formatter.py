@@ -63,7 +63,8 @@ class ResponseFormatter:
                 "total_co2_kg": sustainability_info.get("total_co2_kg", "N/A"),
                 "sustainability_rating": sustainability_info.get("sustainability_rating"),
                 "insight": sustainability_info.get("insight", "Route calculated by Global Optimizer."),
-                "duration": route_info.get("total_duration")
+                "duration": route_info.get("total_duration"),
+                "polyline": route_info.get("polyline")
             }
 
         # 5. Final JSON Package for React

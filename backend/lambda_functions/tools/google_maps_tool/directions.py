@@ -50,6 +50,8 @@ class DirectionsManager:
             # This return object MUST match what your GeminiClient expects
             return {
                 "status": "success",
+                "origin": origin,
+                "destination": destination,
                 "total_distance": round(route.get('distanceMeters', 0) / 1000, 2),
                 "total_duration": total_duration_sec,
                 "polyline": route.get("polyline", {}).get("encodedPolyline"),
