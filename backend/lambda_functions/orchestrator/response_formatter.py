@@ -13,49 +13,47 @@ class ResponseFormatter:
         
         history = agent_output.get("history") or []
         
-        # 1. Logic: Extract BOTH Route and Sustainability Data from history
-        route_info = {}
-        sustainability_info = {}
-
-        # Search backward through history for tool outputs
-        for turn in reversed(history):
-            if not turn or not isinstance(turn, dict):
-                continue
-            
-            # Gemini tool responses are often linked to 'user' or 'function' roles
-            role = turn.get("role")
-            if role in ["user", "function"]:
-                parts = turn.get("parts") or []
-                for part in parts:
-                    if not part or not isinstance(part, dict):
-                        continue
+        # 1. NEW APPROACH: Check if route_data is directly provided by TravelAgent
+        route_info = agent_output.get("route_data") or {}
+        sustainability_info = agent_output.get("sustainability_data") or {}
+        
+        # 2. FALLBACK: If not directly provided, search history (legacy support)
+        if not route_info and not sustainability_info:
+            for turn in reversed(history):
+                if not turn or not isinstance(turn, dict):
+                    continue
+                
+                role = turn.get("role")
+                if role in ["user", "function"]:
+                    parts = turn.get("parts") or []
+                    for part in parts:
+                        if not part or not isinstance(part, dict):
+                            continue
+                            
+                        func_res = part.get("function_response")
+                        if not func_res:
+                            continue
+                            
+                        name = func_res.get("name")
+                        resp_content = func_res.get("response") or {}
                         
-                    func_res = part.get("function_response")
-                    if not func_res:
-                        continue
+                        if name == "get_route" and not route_info:
+                            route_info = resp_content
                         
-                    name = func_res.get("name")
-                    # Safely get the response dictionary
-                    resp_content = func_res.get("response") or {}
-                    
-                    if name == "get_route" and not route_info:
-                        route_info = resp_content
-                    
-                    if name == "analyze_sustainability" and not sustainability_info:
-                        sustainability_info = resp_content
+                        if name == "analyze_sustainability" and not sustainability_info:
+                            sustainability_info = resp_content
 
-        # 2. Extract Geospatial Context (Polyline for maps)
+        # 3. Extract Geospatial Context (Polyline for maps)
         map_context = None
         if route_info and route_info.get("status") == "success":
             polyline = route_info.get("polyline")
             map_context = {
-                # Only decode if polyline exists to avoid another NoneType error
                 "polyline_coords": decode_polyline(polyline) if polyline else [],
                 "distance": route_info.get("total_distance"),
                 "duration": route_info.get("total_duration")
             }
 
-        # 3. Build the 'route_data' object for the React RouteCard
+        # 4. Build the 'route_data' object for the React RouteCard
         ui_route_data = None
         if route_info or sustainability_info:
             ui_route_data = {
@@ -68,7 +66,7 @@ class ResponseFormatter:
                 "duration": route_info.get("total_duration")
             }
 
-        # 4. Final JSON Package for React
+        # 5. Final JSON Package for React
         return {
             "agent_response": agent_output.get("agent_response", "Optimization complete."),
             "route_data": ui_route_data,
