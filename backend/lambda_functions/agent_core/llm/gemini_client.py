@@ -130,6 +130,14 @@ class GeminiClient:
                         ],
                         config=config
                     )
+                    # ✅ DEBUG: Log the response structure
+                    final_candidate = final_response.candidates[0]
+                    LOG.info(f"Final response candidate parts count: {len(final_candidate.content.parts)}")
+                    
+                    for i, part in enumerate(final_candidate.content.parts):
+                        LOG.info(f"Part {i} type: {type(part)}, has text: {hasattr(part, 'text')}")
+                        if hasattr(part, 'text'):
+                            LOG.info(f"Part {i} text preview: {part.text[:100]}")
                     
                     # ✅ Return BOTH the natural language response AND the structured data
                     return {
