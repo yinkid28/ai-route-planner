@@ -1,5 +1,6 @@
-// src/components/Chat/ChatContainer.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { sendMessageToAgent } from '../../services/api';
 import './ChatContainer.css';
 
@@ -25,10 +26,12 @@ const RouteCard = ({ data }) => {
   );
 };
 
-// Added onRouteUpdate prop here
 const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
   const [messages, setMessages] = useState([
-    { role: 'model', text: "Hello! I am your Global Route Optimizer. Where are we heading?" }
+    {
+      role: 'model',
+      text: "Hello! I am your **Global Route Optimizer**.\n\nWhere are we heading?"
+    }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -56,18 +59,28 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
       setIsLoading(true);
 
       try {
-        const response = await sendMessageToAgent(newUserMessage.text, updatedHistory);
+        const response = await sendMessageToAgent(
+          newUserMessage.text,
+          updatedHistory
+        );
+
         console.log("🔍 RAW AGENT RESPONSE:", response);
 
-        const aiText = String(response?.agent_response || response?.ui_message || 'Route optimized.');
+        const aiText = String(
+          response?.agent_response ||
+          response?.ui_message ||
+          'Route optimized.'
+        );
+
         const routeData = response?.route_data || null;
-        
-        // CRITICAL FIX: Pass the mapContext (polyline) to the Dashboard
         const mapContext = response?.map_context || response?.mapContext || null;
 
         if (onRouteUpdate && (mapContext || routeData)) {
           onRouteUpdate({
-            mapContext: typeof mapContext === 'string' ? { polyline: mapContext } : mapContext,
+            mapContext:
+              typeof mapContext === 'string'
+                ? { polyline: mapContext }
+                : mapContext,
             routeData: routeData
           });
         }
@@ -76,9 +89,18 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
           setTotalSavings(prev => prev + (routeData.total_co2_kg || 0));
         }
 
-        setMessages(prev => [...prev, { role: 'model', text: aiText, routeData }]);
+        setMessages(prev => [
+          ...prev,
+          { role: 'model', text: aiText, routeData }
+        ]);
       } catch (error) {
-        setMessages(prev => [...prev, { role: 'model', text: '⚠️ Connection error. Please check your network.' }]);
+        setMessages(prev => [
+          ...prev,
+          {
+            role: 'model',
+            text: '⚠️ **Connection error.** Please check your network.'
+          }
+        ]);
       } finally {
         setIsLoading(false);
       }
@@ -107,20 +129,51 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
 
       <div ref={scrollRef} className="chat-messages">
         {messages.map((msg, i) => (
-          <div key={i} className={`chat-message ${msg.role === 'user' ? 'chat-message-user' : 'chat-message-model'}`}>
+          <div
+            key={i}
+            className={`chat-message ${
+              msg.role === 'user'
+                ? 'chat-message-user'
+                : 'chat-message-model'
+            }`}
+          >
             <div className="chat-message-bubble">
-              <div className="chat-message-text">{msg.text}</div>
+              <div className="chat-message-text markdown">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {msg.text}
+                </ReactMarkdown>
+              </div>
+
               {msg.routeData && <RouteCard data={msg.routeData} />}
             </div>
           </div>
         ))}
-        {isLoading && <div className="chat-loading"><span className="loading-spinner"></span><span>Optimizing paths...</span></div>}
+
+        {isLoading && (
+          <div className="chat-loading">
+            <span className="loading-spinner"></span>
+            <span>Optimizing paths...</span>
+          </div>
+        )}
       </div>
 
       <div className="chat-input-area">
         <div className="chat-input-wrapper">
-          <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} className="chat-input" placeholder="Type your journey details..." disabled={isLoading} />
-          <button onClick={() => handleSendMessage()} disabled={isLoading || !input.trim()} className="chat-send-button">{isLoading ? '...' : 'Plan'}</button>
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+            className="chat-input"
+            placeholder="Type your journey details..."
+            disabled={isLoading}
+          />
+          <button
+            onClick={() => handleSendMessage()}
+            disabled={isLoading || !input.trim()}
+            className="chat-send-button"
+          >
+            {isLoading ? '...' : 'Plan'}
+          </button>
         </div>
       </div>
     </div>
