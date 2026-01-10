@@ -20,11 +20,6 @@ class TravelAgent:
         Ensures tools are called and results are serialized for AWS/React.
         """
         current_history = history or []
-        
-        # 1. PERSONA INJECTION (Only on the very first turn of a new session)
-        if not current_history:
-            current_history.append({"role": "user", "parts": [{"text": self.system_instruction}]})
-            current_history.append({"role": "model", "parts": [{"text": "Optimizer initialized."}]})
 
         # Add the actual user request
         current_history.append({"role": "user", "parts": [{"text": user_input}]})
@@ -32,7 +27,7 @@ class TravelAgent:
         # Track tool results AND final response text
         route_data = None
         sustainability_data = None
-        final_response_text = None  # ✅ NEW: Track the detailed response
+        final_response_text = None
         
         iteration = 0
         while iteration < self.max_iterations:

@@ -1,6 +1,7 @@
 import os
 from google import genai
 from google.genai import types
+from backend.lambda_functions.agent_core.llm.prompts import get_system_instruction
 
 class GeminiClient:
     def __init__(self):
@@ -65,7 +66,7 @@ class GeminiClient:
         """
         config = types.GenerateContentConfig(
             tools=self.tools,
-            system_instruction="You are a route optimizer. When you use a tool, incorporate the result into a final user-friendly response.",
+            system_instruction=get_system_instruction(),
             tool_config=types.ToolConfig(
                 function_calling_config=types.FunctionCallingConfig(mode="AUTO")
             )
