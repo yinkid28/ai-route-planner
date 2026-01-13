@@ -1,68 +1,48 @@
 // src/pages/Settings.jsx
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Icon from '../components/Common/Icon';
-// import Button from '../components/Common/Button';
-import './Settings.css';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import Icon from "../components/Common/Icon";
 
 const Settings = () => {
   const navigate = useNavigate();
-  
+
   const [settings, setSettings] = useState({
-    // Location & Map
     locationServices: true,
     autoDetectLocation: true,
-    mapType: 'standard',
+    mapType: "standard",
     trafficLayer: true,
-    
-    // Notifications
     pushNotifications: true,
     routeUpdates: true,
     trafficAlerts: true,
     emailNotifications: false,
-    
-    // Route Preferences
     avoidTolls: false,
     avoidHighways: false,
     preferEcoRoutes: true,
-    
-    // Display
     darkMode: true,
-    language: 'en',
-    units: 'metric',
-    
-    // Privacy
+    language: "en",
+    units: "metric",
     shareLocation: false,
     saveRouteHistory: true,
-    analytics: true
+    analytics: true,
   });
 
-  const handleToggle = (key) => {
-    setSettings(prev => ({ ...prev, [key]: !prev[key] }));
-    // TODO: Save to backend
-    console.log('Settings updated:', key, !settings[key]);
-  };
-
-  const handleSelect = (key, value) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
-    console.log('Settings updated:', key, value);
-  };
+  const handleToggle = (key) => setSettings((prev) => ({ ...prev, [key]: !prev[key] }));
+  const handleSelect = (key, value) => setSettings((prev) => ({ ...prev, [key]: value }));
 
   const handleClearCache = () => {
-    if (window.confirm('Clear all cached data? This cannot be undone.')) {
+    if (window.confirm("Clear all cached data? This cannot be undone.")) {
       localStorage.clear();
       sessionStorage.clear();
-      alert('Cache cleared successfully!');
+      alert("Cache cleared successfully!");
     }
   };
 
   const handleResetSettings = () => {
-    if (window.confirm('Reset all settings to default?')) {
-      // Reset to defaults
+    if (window.confirm("Reset all settings to default?")) {
       setSettings({
         locationServices: true,
         autoDetectLocation: true,
-        mapType: 'standard',
+        mapType: "standard",
         trafficLayer: true,
         pushNotifications: true,
         routeUpdates: true,
@@ -72,365 +52,188 @@ const Settings = () => {
         avoidHighways: false,
         preferEcoRoutes: true,
         darkMode: true,
-        language: 'en',
-        units: 'metric',
+        language: "en",
+        units: "metric",
         shareLocation: false,
         saveRouteHistory: true,
-        analytics: true
+        analytics: true,
       });
-      alert('Settings reset to default!');
+      alert("Settings reset to default!");
     }
   };
 
+  const renderToggle = (key) => (
+    <button
+      className={`w-12 h-6 rounded-full transition-all flex-shrink-0 ${
+        settings[key] ? "bg-emerald-500" : "bg-slate-600"
+      }`}
+      onClick={() => handleToggle(key)}
+      disabled={
+        (key === "autoDetectLocation" && !settings.locationServices) ||
+        (["routeUpdates", "trafficAlerts"].includes(key) && !settings.pushNotifications)
+      }
+    >
+      <span
+        className={`block w-5 h-5 bg-white rounded-full transform transition-transform ${
+          settings[key] ? "translate-x-6" : "translate-x-0.5"
+        }`}
+      />
+    </button>
+  );
+
+  const sections = [
+    {
+      title: "Location & Map",
+      icon: "location",
+      items: [
+        { label: "Location Services", desc: "Allow app to access your location", type: "toggle", key: "locationServices" },
+        { label: "Auto-Detect Location", desc: "Automatically detect your current location", type: "toggle", key: "autoDetectLocation" },
+        { label: "Map Type", desc: "Choose your preferred map style", type: "select", key: "mapType", options: ["standard", "satellite", "terrain"] },
+        { label: "Traffic Layer", desc: "Show real-time traffic on map", type: "toggle", key: "trafficLayer" },
+      ],
+    },
+    {
+      title: "Notifications",
+      icon: "bell",
+      items: [
+        { label: "Push Notifications", desc: "Receive push notifications", type: "toggle", key: "pushNotifications" },
+        { label: "Route Updates", desc: "Get notified of route changes", type: "toggle", key: "routeUpdates" },
+        { label: "Traffic Alerts", desc: "Real-time traffic notifications", type: "toggle", key: "trafficAlerts" },
+        { label: "Email Notifications", desc: "Receive updates via email", type: "toggle", key: "emailNotifications" },
+      ],
+    },
+    {
+      title: "Route Preferences",
+      icon: "route",
+      items: [
+        { label: "Avoid Tolls", desc: "Prefer routes without tolls", type: "toggle", key: "avoidTolls" },
+        { label: "Avoid Highways", desc: "Prefer local roads", type: "toggle", key: "avoidHighways" },
+        { label: "Prefer Eco-Friendly Routes", desc: "Prioritize sustainable travel options", type: "toggle", key: "preferEcoRoutes" },
+      ],
+    },
+    {
+      title: "Display",
+      icon: "eye",
+      items: [
+        { label: "Dark Mode", desc: "Use dark theme", type: "toggle", key: "darkMode" },
+        { label: "Language", desc: "App language", type: "select", key: "language", options: ["en", "yo", "ig", "ha"] },
+        { label: "Units", desc: "Distance measurement", type: "select", key: "units", options: ["metric", "imperial"] },
+      ],
+    },
+    {
+      title: "Privacy & Data",
+      icon: "shield",
+      items: [
+        { label: "Share Location Data", desc: "Help improve traffic predictions", type: "toggle", key: "shareLocation" },
+        { label: "Save Route History", desc: "Keep record of your routes", type: "toggle", key: "saveRouteHistory" },
+        { label: "Analytics", desc: "Help us improve the app", type: "toggle", key: "analytics" },
+      ],
+    },
+    {
+      title: "App Management",
+      icon: "settings",
+      items: [
+        { label: "Clear Cache", desc: "Free up storage space", type: "action", onClick: handleClearCache },
+        { label: "Reset Settings", desc: "Restore default settings", type: "action", onClick: handleResetSettings },
+        { label: "About OptiRoute AI", desc: "Version 1.0.0", type: "action", onClick: () => navigate("/about") },
+      ],
+    },
+    {
+      title: "Danger Zone",
+      icon: "alertTriangle",
+      danger: true,
+      items: [
+        { label: "Delete Account", desc: "Permanently delete your account", type: "action", danger: true, onClick: () => alert("Account deletion coming soon") },
+      ],
+    },
+  ];
+
   return (
-    <div className="page-container">
-      <div className="page-header">
-        <button className="back-button" onClick={() => navigate('/dashboard')}>
+    <div className="h-screen flex flex-col bg-slate-900">
+      {/* Sticky Header */}
+      <div className="sticky top-0 z-10 bg-slate-900 p-4 flex items-center justify-between shadow-md">
+        <button onClick={() => navigate("/dashboard")} className="p-2 rounded-md hover:bg-slate-800 transition">
           <Icon name="chevronLeft" size={24} />
         </button>
-        <h1>System Settings</h1>
-        <div style={{ width: '40px' }} />
+        <h1 className="font-semibold text-xl tracking-tight text-white">System Settings</h1>
+        <div style={{ width: "40px" }} />
       </div>
 
-      <div className="page-content">
-        {/* Location & Map Settings */}
-        <div className="settings-section">
-          <div className="section-header">
-            <Icon name="location" size={24} color="var(--color-primary)" />
-            <h3>Location & Map</h3>
-          </div>
-          
-          <div className="settings-list">
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Location Services</div>
-                <div className="setting-description">Allow app to access your location</div>
-              </div>
-              <button 
-                className={`toggle ${settings.locationServices ? 'active' : ''}`}
-                onClick={() => handleToggle('locationServices')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
+      {/* Scrollable Content */}
+      <div className="flex-1 overflow-y-auto px-4 py-6 flex flex-col gap-6 max-w-3xl mx-auto">
+        {sections.map((section, idx) => (
+          <div
+            key={idx}
+            className={`rounded-xl p-6 ${
+              section.danger ? "border border-red-500/30" : "border border-slate-700"
+            } bg-slate-800`}
+          >
+            <div className="flex items-center gap-3 mb-4 border-b border-slate-700 pb-2">
+              <Icon
+                name={section.icon}
+                size={24}
+                color={section.danger ? "var(--color-error)" : "var(--color-primary)"}
+              />
+              <h3 className={`text-lg font-semibold ${section.danger ? "text-red-500" : "text-white"}`}>
+                {section.title}
+              </h3>
             </div>
 
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Auto-Detect Location</div>
-                <div className="setting-description">Automatically detect your current location</div>
-              </div>
-              <button 
-                className={`toggle ${settings.autoDetectLocation ? 'active' : ''}`}
-                onClick={() => handleToggle('autoDetectLocation')}
-                disabled={!settings.locationServices}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Map Type</div>
-                <div className="setting-description">Choose your preferred map style</div>
-              </div>
-              <select 
-                className="setting-select"
-                value={settings.mapType}
-                onChange={(e) => handleSelect('mapType', e.target.value)}
-              >
-                <option value="standard">Standard</option>
-                <option value="satellite">Satellite</option>
-                <option value="terrain">Terrain</option>
-              </select>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Traffic Layer</div>
-                <div className="setting-description">Show real-time traffic on map</div>
-              </div>
-              <button 
-                className={`toggle ${settings.trafficLayer ? 'active' : ''}`}
-                onClick={() => handleToggle('trafficLayer')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Notifications */}
-        <div className="settings-section">
-          <div className="section-header">
-            <Icon name="bell" size={24} color="var(--color-primary)" />
-            <h3>Notifications</h3>
-          </div>
-          
-          <div className="settings-list">
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Push Notifications</div>
-                <div className="setting-description">Receive push notifications</div>
-              </div>
-              <button 
-                className={`toggle ${settings.pushNotifications ? 'active' : ''}`}
-                onClick={() => handleToggle('pushNotifications')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Route Updates</div>
-                <div className="setting-description">Get notified of route changes</div>
-              </div>
-              <button 
-                className={`toggle ${settings.routeUpdates ? 'active' : ''}`}
-                onClick={() => handleToggle('routeUpdates')}
-                disabled={!settings.pushNotifications}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Traffic Alerts</div>
-                <div className="setting-description">Real-time traffic notifications</div>
-              </div>
-              <button 
-                className={`toggle ${settings.trafficAlerts ? 'active' : ''}`}
-                onClick={() => handleToggle('trafficAlerts')}
-                disabled={!settings.pushNotifications}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Email Notifications</div>
-                <div className="setting-description">Receive updates via email</div>
-              </div>
-              <button 
-                className={`toggle ${settings.emailNotifications ? 'active' : ''}`}
-                onClick={() => handleToggle('emailNotifications')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
+            <div className="flex flex-col gap-3">
+              {section.items.map((item, i) => {
+                if (item.type === "toggle") {
+                  return (
+                    <div key={i} className="flex items-center justify-between bg-slate-700 p-3 rounded-lg">
+                      <div className="flex flex-col">
+                        <span className="font-medium">{item.label}</span>
+                        <span className="text-sm text-slate-400">{item.desc}</span>
+                      </div>
+                      {renderToggle(item.key)}
+                    </div>
+                  );
+                } else if (item.type === "select") {
+                  return (
+                    <div key={i} className="flex items-center justify-between bg-slate-700 p-3 rounded-lg">
+                      <div className="flex flex-col">
+                        <span className="font-medium">{item.label}</span>
+                        <span className="text-sm text-slate-400">{item.desc}</span>
+                      </div>
+                      <select
+                        className="bg-slate-600 border border-slate-500 rounded-md p-2 text-white"
+                        value={settings[item.key]}
+                        onChange={(e) => handleSelect(item.key, e.target.value)}
+                      >
+                        {item.options.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                } else if (item.type === "action") {
+                  return (
+                    <button
+                      key={i}
+                      onClick={item.onClick}
+                      className={`flex items-center justify-between w-full p-3 rounded-lg bg-slate-700 hover:bg-slate-600 transition ${
+                        item.danger ? "border border-red-500 text-red-500 hover:bg-red-500/10" : ""
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Icon name={item.icon || "settings"} size={20} />
+                        <div className="flex flex-col text-left">
+                          <span className="font-medium">{item.label}</span>
+                          <span className="text-sm text-slate-400">{item.desc}</span>
+                        </div>
+                      </div>
+                      <Icon name="chevronRight" size={20} />
+                    </button>
+                  );
+                }
+                return null;
+              })}
             </div>
           </div>
-        </div>
-
-        {/* Route Preferences */}
-        <div className="settings-section">
-          <div className="section-header">
-            <Icon name="route" size={24} color="var(--color-primary)" />
-            <h3>Route Preferences</h3>
-          </div>
-          
-          <div className="settings-list">
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Avoid Tolls</div>
-                <div className="setting-description">Prefer routes without tolls</div>
-              </div>
-              <button 
-                className={`toggle ${settings.avoidTolls ? 'active' : ''}`}
-                onClick={() => handleToggle('avoidTolls')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Avoid Highways</div>
-                <div className="setting-description">Prefer local roads</div>
-              </div>
-              <button 
-                className={`toggle ${settings.avoidHighways ? 'active' : ''}`}
-                onClick={() => handleToggle('avoidHighways')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Prefer Eco-Friendly Routes</div>
-                <div className="setting-description">Prioritize sustainable travel options</div>
-              </div>
-              <button 
-                className={`toggle ${settings.preferEcoRoutes ? 'active' : ''}`}
-                onClick={() => handleToggle('preferEcoRoutes')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Display Settings */}
-        <div className="settings-section">
-          <div className="section-header">
-            <Icon name="eye" size={24} color="var(--color-primary)" />
-            <h3>Display</h3>
-          </div>
-          
-          <div className="settings-list">
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Dark Mode</div>
-                <div className="setting-description">Use dark theme</div>
-              </div>
-              <button 
-                className={`toggle ${settings.darkMode ? 'active' : ''}`}
-                onClick={() => handleToggle('darkMode')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Language</div>
-                <div className="setting-description">App language</div>
-              </div>
-              <select 
-                className="setting-select"
-                value={settings.language}
-                onChange={(e) => handleSelect('language', e.target.value)}
-              >
-                <option value="en">English</option>
-                <option value="yo">Yoruba</option>
-                <option value="ig">Igbo</option>
-                <option value="ha">Hausa</option>
-              </select>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Units</div>
-                <div className="setting-description">Distance measurement</div>
-              </div>
-              <select 
-                className="setting-select"
-                value={settings.units}
-                onChange={(e) => handleSelect('units', e.target.value)}
-              >
-                <option value="metric">Metric (km)</option>
-                <option value="imperial">Imperial (mi)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Privacy & Data */}
-        <div className="settings-section">
-          <div className="section-header">
-            <Icon name="shield" size={24} color="var(--color-primary)" />
-            <h3>Privacy & Data</h3>
-          </div>
-          
-          <div className="settings-list">
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Share Location Data</div>
-                <div className="setting-description">Help improve traffic predictions</div>
-              </div>
-              <button 
-                className={`toggle ${settings.shareLocation ? 'active' : ''}`}
-                onClick={() => handleToggle('shareLocation')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Save Route History</div>
-                <div className="setting-description">Keep record of your routes</div>
-              </div>
-              <button 
-                className={`toggle ${settings.saveRouteHistory ? 'active' : ''}`}
-                onClick={() => handleToggle('saveRouteHistory')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-
-            <div className="setting-item">
-              <div className="setting-info">
-                <div className="setting-label">Analytics</div>
-                <div className="setting-description">Help us improve the app</div>
-              </div>
-              <button 
-                className={`toggle ${settings.analytics ? 'active' : ''}`}
-                onClick={() => handleToggle('analytics')}
-              >
-                <span className="toggle-slider"></span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* App Management */}
-        <div className="settings-section">
-          <div className="section-header">
-            <Icon name="settings" size={24} color="var(--color-primary)" />
-            <h3>App Management</h3>
-          </div>
-          
-          <div className="settings-list">
-            <button className="action-item" onClick={handleClearCache}>
-              <Icon name="trash" size={20} />
-              <div className="action-info">
-                <div className="action-label">Clear Cache</div>
-                <div className="action-description">Free up storage space</div>
-              </div>
-              <Icon name="chevronRight" size={20} />
-            </button>
-
-            <button className="action-item" onClick={handleResetSettings}>
-              <Icon name="refresh" size={20} />
-              <div className="action-info">
-                <div className="action-label">Reset Settings</div>
-                <div className="action-description">Restore default settings</div>
-              </div>
-              <Icon name="chevronRight" size={20} />
-            </button>
-
-            <button className="action-item" onClick={() => navigate('/about')}>
-              <Icon name="info" size={20} />
-              <div className="action-info">
-                <div className="action-label">About OptiRoute AI</div>
-                <div className="action-description">Version 1.0.0</div>
-              </div>
-              <Icon name="chevronRight" size={20} />
-            </button>
-          </div>
-        </div>
-
-        {/* Danger Zone */}
-        <div className="settings-section danger-section">
-          <div className="section-header">
-            <Icon name="alertTriangle" size={24} color="var(--color-error)" />
-            <h3>Danger Zone</h3>
-          </div>
-          
-          <div className="settings-list">
-            <button className="action-item danger" onClick={() => alert('Account deletion coming soon')}>
-              <Icon name="xCircle" size={20} />
-              <div className="action-info">
-                <div className="action-label">Delete Account</div>
-                <div className="action-description">Permanently delete your account</div>
-              </div>
-              <Icon name="chevronRight" size={20} />
-            </button>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );
