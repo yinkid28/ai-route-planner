@@ -1,0 +1,10 @@
+version = 0.1
+[default.deploy.parameters]
+stack_name = "optiroute-backend"
+resolve_s3 = true
+s3_prefix = "optiroute-backend"
+region = "eu-west-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "SecretKey=\"***REMOVED***\" GoogleClientId=\"863384875138-ki3dgedri9cgvoadq04nus3kvde2isu9.apps.googleusercontent.com\""
+image_repositories = []
