@@ -1,8 +1,10 @@
 import socket
 import json
 import os
+import boto3
+import datetime
 
-# 1. FORCE IPv4: Resolves DNS issues for Google/Gemini APIs
+# 1. FORCE IPv4 (Ensures reliable connections in some Lambda environments)
 old_getaddrinfo = socket.getaddrinfo
 def new_getaddrinfo(*args, **kwargs):
     responses = old_getaddrinfo(*args, **kwargs)
@@ -10,19 +12,18 @@ def new_getaddrinfo(*args, **kwargs):
 socket.getaddrinfo = new_getaddrinfo
 
 # 2. Imports
-from backend.lambda_functions.agent_core.agent import TravelAgent
-from backend.lambda_functions.orchestrator.session_manager import SessionManager
-from backend.lambda_functions.orchestrator.response_formatter import ResponseFormatter
-from backend.shared.logger import LOG
+from lambda_functions.agent_core.agent import TravelAgent
+from lambda_functions.orchestrator.session_manager import SessionManager
+from lambda_functions.orchestrator.response_formatter import ResponseFormatter
+from shared.logger import LOG
+
+# Initialize DynamoDB Resource
+dynamodb = boto3.resource('dynamodb')
+# Matches your template.yaml environment variables
+CHAT_TABLE_NAME = os.environ.get('CHATS_TABLE', 'OptiRoute_Chats')
+chat_table = dynamodb.Table(CHAT_TABLE_NAME)
 
 def lambda_handler(event, context):
-    """
-    Finalized entry point for Global Route Optimizer.
-    Fixed to handle the NoneType history crash during agent loop completion.
-    """
-    session_id = "default_session"
-    
-    # 3. Standard CORS & Proxy headers
     cors_headers = {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -30,42 +31,39 @@ def lambda_handler(event, context):
         "Access-Control-Max-Age": "3600"
     }
 
-    # --- 4. PREFLIGHT GUARD ---
+    # --- 3. PREFLIGHT GUARD ---
     method = event.get('httpMethod') or event.get('requestContext', {}).get('http', {}).get('method')
-    
     if method == "OPTIONS":
-        return {
-            "statusCode": 200,
-            "headers": cors_headers,
-            "body": ""
-        }
+        return {"statusCode": 200, "headers": cors_headers, "body": ""}
 
     try:
-        # --- 5. ROBUST BODY PARSING ---
-        body_data = event.get('body')
-        if body_data is None:
-            body_data = "{}"
+        # --- 4. IDENTITY EXTRACTION ---
+        # Fetching identity from the Authorizer context
+        authorizer = event.get('requestContext', {}).get('authorizer', {})
+        user_id = authorizer.get('userId') or authorizer.get('principalId') or "guest_user"
         
-        if isinstance(body_data, str):
-            try:
-                body = json.loads(body_data)
-            except json.JSONDecodeError:
-                body = {}
-        else:
-            body = body_data if isinstance(body_data, dict) else {}
+        # --- 5. BODY PARSING ---
+        body_data = event.get('body') or "{}"
+        body = json.loads(body_data) if isinstance(body_data, str) else body_data
 
         user_message = body.get('message', '')
-        session_id = body.get('session_id', 'default_session')
-        
-        # --- 6. DEFENSIVE HISTORY EXTRACTION (The Fix) ---
+        session_id = body.get('session_id', 'default_trip')
+
+        # --- 6. CONSTRUCT SCHEMA KEY ---
+        # Since OptiRoute_Chats uses 'chatId' as the HASH key, we create a unique ID
+        chat_id = f"{user_id}_{session_id}"
+
+        # --- 7. DB PERSISTENCE (Load History) ---
+        # FIX: Key must match the 'chatId' schema exactly
+        db_response = chat_table.get_item(Key={'chatId': chat_id})
+        db_history = db_response.get('Item', {}).get('history', [])
+
+        # Defensive history merging
         incoming_state = body.get('session_state') or {}
+        frontend_history = body.get('history') or incoming_state.get('history') or []
+        current_history = db_history if db_history else frontend_history
         
-        # Dual-key extraction to support all api.js versions
-        current_history = body.get('history') or incoming_state.get('history') or []
-        
-        if not isinstance(current_history, list):
-            current_history = []
-            
+        # --- 8. RUN AGENT ---
         session = SessionManager(session_id)
         session.load_session(incoming_state)
 
@@ -75,23 +73,23 @@ def lambda_handler(event, context):
             history=current_history
         )
 
-        # --- CRITICAL SAFETY WRAPPER ---
-        # If agent finishes loop but returns None results, we MUST force a valid dictionary
         if response_data is None:
-            response_data = {
-                "agent_response": "The engine completed its search but failed to format the result.",
-                "history": current_history
+            response_data = {"agent_response": "AI Engine failed to respond.", "history": current_history}
+
+        # --- 9. DB PERSISTENCE (Save History) ---
+        new_history = response_data.get("history", current_history)
+        chat_table.put_item(
+            Item={
+                'chatId': chat_id,        # Primary Key
+                'userId': str(user_id),   # Indexed Attribute for GSI
+                'session_id': session_id,
+                'history': new_history,
+                'last_updated': datetime.datetime.utcnow().isoformat()
             }
+        )
 
-        # Ensure history is never None before passing to ResponseFormatter
-        agent_history = response_data.get("history")
-        if not isinstance(agent_history, list):
-            response_data["history"] = current_history # Revert to input history if None
-
-        # Update session state safely
-        session.state["history"] = response_data["history"]
-        
-        # Formatter will now receive a valid dict, preventing the len() NoneType crash
+        # --- 10. FINAL FORMATTING ---
+        session.state["history"] = new_history
         final_payload = ResponseFormatter.format_final_response(
             agent_output=response_data, 
             session_state=session.state
@@ -104,16 +102,9 @@ def lambda_handler(event, context):
         }
 
     except Exception as e:
-        LOG.error(f"LAMBDA SYSTEM ERROR: {str(e)}", extra={"session_id": session_id})
-        
-        error_payload = {
-            "ui_message": "The routing engine encountered a system error. Please try again.",
-            "error_details": str(e),
-            "session_id": session_id
-        }
-        
+        LOG.error(f"SYSTEM ERROR: {str(e)}")
         return {
             "statusCode": 500,
             "headers": cors_headers,
-            "body": json.dumps(error_payload)
+            "body": json.dumps({"error": f"Internal Server Error: {str(e)}"})
         }

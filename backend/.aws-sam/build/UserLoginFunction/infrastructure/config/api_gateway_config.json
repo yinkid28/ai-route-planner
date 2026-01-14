@@ -1,0 +1,6 @@
+{
+  "api_name": "RouteOptimizerAPI",
+  "stage": "prod",
+  "cors_allowed_origins": ["*"],
+  "throttling": { "burst_limit": 100, "rate_limit": 50 }
+}

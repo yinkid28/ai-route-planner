@@ -1,0 +1,179 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: OptiRoute AI Backend - Travel Assistant with Persistent Chat
+
+Parameters:
+  SecretKey:
+    Type: String
+  GoogleClientId:
+    Type: String
+    Description: Google OAuth Client ID
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: python3.11
+    Environment:
+      Variables:
+        SECRET_KEY: !Ref SecretKey
+        GOOGLE_CLIENT_ID: !Ref GoogleClientId
+        USERS_TABLE: !Ref UsersTable
+        CHATS_TABLE: !Ref ChatsTable
+
+Resources:
+  # === API GATEWAY DEFINITION ===
+  OptiRouteApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      Cors:
+        AllowMethods: "'OPTIONS,GET,POST'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+      Auth:
+        DefaultAuthorizer: JWTAuthorizer
+        AddDefaultAuthorizerToCorsPreflight: false
+        Authorizers:
+          JWTAuthorizer:
+            FunctionArn: !GetAtt JWTAuthorizerFunction.Arn
+            Identity:
+              Header: Authorization
+
+  # === AUTHORIZER FUNCTION ===
+  JWTAuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda_functions/auth/authorizer.lambda_handler
+      Environment:
+        Variables:
+          SECRET_KEY: !Ref SecretKey
+
+  # === AUTHENTICATION FUNCTIONS ===
+  UserSignupFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda_functions/auth/signup.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        SignupAPI:
+          Type: Api
+          Properties:
+            Path: /auth/signup
+            Method: post
+            RestApiId: !Ref OptiRouteApi
+
+  UserLoginFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda_functions/auth/login.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        LoginAPI:
+          Type: Api
+          Properties:
+            Path: /auth/login
+            Method: post
+            RestApiId: !Ref OptiRouteApi
+
+  GoogleAuthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda_functions/auth/google_auth.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        GoogleAuthAPI:
+          Type: Api
+          Properties:
+            Path: /auth/google
+            Method: post
+            RestApiId: !Ref OptiRouteApi
+
+  # === CORE AI AGENT FUNCTION ===
+  AgentCoreFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda_functions/agent_core/handler.lambda_handler
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ChatsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        ProcessRouteAPI:
+          Type: Api
+          Properties:
+            Path: /agent/process
+            Method: post
+            RestApiId: !Ref OptiRouteApi
+            Auth:
+              Authorizer: JWTAuthorizer
+
+  # === DYNAMODB TABLES ===
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: OptiRoute_Users
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+        - AttributeName: username 
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: EmailIndex
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: username-index
+          KeySchema:
+            - AttributeName: username
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+      BillingMode: PAY_PER_REQUEST
+
+  ChatsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: OptiRoute_Chats
+      AttributeDefinitions:
+        - AttributeName: chatId
+          AttributeType: S
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: chatId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: UserChatIndex
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: chatId
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      BillingMode: PAY_PER_REQUEST
+
+Outputs:
+  OptiRouteApiUrl:
+    Description: "API Gateway endpoint URL for OptiRoute AI"
+    Value: !Sub "https://${OptiRouteApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"
