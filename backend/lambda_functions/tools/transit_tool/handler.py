@@ -1,6 +1,6 @@
 from typing import Dict, Any, List
-from backend.lambda_functions.tools.google_maps_tool.directions import DirectionsManager
-from backend.shared.logger import LOG
+from lambda_functions.tools.google_maps_tool.directions import DirectionsManager
+from shared.logger import LOG
 
 class TransitHandler:
     """

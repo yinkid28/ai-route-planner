@@ -42,7 +42,7 @@ def lambda_handler(event, context):
             # 3. Issue new JWT
             token = jwt.encode(
                 {
-                    'userId': user_record['user_id'],
+                    'userId': user_record['userId'],
                     'username': username,
                     'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=3)
                 },
