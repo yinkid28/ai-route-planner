@@ -1,4 +1,4 @@
-from backend.shared.logger import LOG
+from shared.logger import LOG
 
 class ContextManager:
     """

@@ -3,9 +3,9 @@ import time
 import os
 
 # Aligning imports with your specific folder structure
-from backend.shared.logger import LOG
-from backend.lambda_functions.tools.google_maps_tool.directions import DirectionsManager
-from backend.lambda_functions.tools.web_search_tool.handler import handle_web_search
+from shared.logger import LOG
+from lambda_functions.tools.google_maps_tool.directions import DirectionsManager
+from lambda_functions.tools.web_search_tool.handler import handle_web_search
 
 class SustainabilityAnalyzer:
     """

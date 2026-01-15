@@ -1,4 +1,4 @@
-from backend.shared.utils import format_distance, format_duration, decode_polyline
+from shared.utils import format_distance, format_duration, decode_polyline
 
 class ResponseFormatter:
     """

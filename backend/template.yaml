@@ -8,6 +8,12 @@ Parameters:
   GoogleClientId:
     Type: String
     Description: Google OAuth Client ID
+  GeminiApiKey:
+    Type: String
+    Description: API Key for Google Gemini
+  GoogleMapsApiKey:
+    Type: String
+    Description: API Key for Google Maps Routes API
 
 Globals:
   Function:
@@ -17,9 +23,11 @@ Globals:
       Variables:
         SECRET_KEY: !Ref SecretKey
         GOOGLE_CLIENT_ID: !Ref GoogleClientId
+        GEMINI_API_KEY: !Ref GeminiApiKey
+        GOOGLE_MAPS_API_KEY: !Ref GoogleMapsApiKey
         USERS_TABLE: !Ref UsersTable
         CHATS_TABLE: !Ref ChatsTable
-
+        
 Resources:
   # === API GATEWAY DEFINITION ===
   OptiRouteApi:
@@ -30,6 +38,17 @@ Resources:
         AllowMethods: "'OPTIONS,GET,POST'"
         AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
         AllowOrigin: "'*'"
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              Access-Control-Allow-Methods: "'OPTIONS,GET,POST'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
       Auth:
         DefaultAuthorizer: JWTAuthorizer
         AddDefaultAuthorizerToCorsPreflight: false
@@ -53,8 +72,8 @@ Resources:
   UserSignupFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ./
-      Handler: lambda_functions/auth/signup.lambda_handler
+      CodeUri: lambda_functions/
+      Handler: auth.signup.lambda_handler
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref UsersTable
@@ -65,12 +84,14 @@ Resources:
             Path: /auth/signup
             Method: post
             RestApiId: !Ref OptiRouteApi
+            Auth:
+              Authorizer: NONE
 
   UserLoginFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ./
-      Handler: lambda_functions/auth/login.lambda_handler
+      CodeUri: lambda_functions/
+      Handler: auth.login.lambda_handler
       Policies:
         - DynamoDBReadPolicy:
             TableName: !Ref UsersTable
@@ -81,12 +102,14 @@ Resources:
             Path: /auth/login
             Method: post
             RestApiId: !Ref OptiRouteApi
+            Auth:
+              Authorizer: NONE
 
   GoogleAuthFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ./
-      Handler: lambda_functions/auth/google_auth.lambda_handler
+      CodeUri: lambda_functions/
+      Handler: auth.google_auth.lambda_handler
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref UsersTable
@@ -103,8 +126,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: ./
-      Handler: lambda_functions/agent_core/handler.lambda_handler
-      Timeout: 60
+      Handler: lambda_functions.agent_core.handler.lambda_handler
+      Timeout: 120
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ChatsTable

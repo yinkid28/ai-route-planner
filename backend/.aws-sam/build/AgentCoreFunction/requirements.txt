@@ -10,3 +10,7 @@ python-json-logger>=2.0.7   # Structured logging for CloudWatch
 
 # --- Performance Enhancement ---
 aiohttp>=3.10.5             # Recommended for the 'google-genai' async client
+bcrypt
+pyjwt
+requests
+sockets

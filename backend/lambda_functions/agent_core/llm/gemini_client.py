@@ -1,8 +1,8 @@
 import os
 from google import genai
 from google.genai import types
-from backend.lambda_functions.agent_core.llm.prompts import get_system_instruction
-from backend.shared.logger import LOG
+from lambda_functions.agent_core.llm.prompts import get_system_instruction
+from shared.logger import LOG
 
 
 class GeminiClient:

@@ -1,6 +1,6 @@
 import os
 import requests
-from backend.shared.logger import LOG
+from shared.logger import LOG
 
 class LocationDetector:
     @staticmethod

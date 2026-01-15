@@ -1,3 +1,0 @@
-google-generativeai
-boto3
-# Add any other agent dependencies here

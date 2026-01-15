@@ -1,6 +1,6 @@
 import os
 from google import genai
-from backend.shared.logger import LOG
+from shared.logger import LOG
 
 def handle_web_search(params: dict) -> dict:
     """
