@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { sendMessageToAgent } from '../../services/api';
+import Icon from '../Common/Icon';
 
 const RouteCard = ({ data }) => {
   if (!data || typeof data !== 'object') return null;
@@ -10,37 +11,55 @@ const RouteCard = ({ data }) => {
 
   return (
     <div 
-      className={`mt-4 p-6 rounded-lg bg-bg-primary border ${
+      className={`mt-4 p-4 sm:p-5 bg-slate-800 border rounded-xl ${
         isGreen 
-          ? 'border-success bg-opacity-5' 
-          : 'border-border'
+          ? 'border-emerald-500 bg-emerald-500/5' 
+          : 'border-slate-600 bg-slate-800/50'
       }`}
     >
-      <div className="flex justify-between items-center mb-2">
-        <span className="font-bold text-base text-text-primary">
-          {data.mode === 'TRAIN' ? '🚆' : '🚗'} {data.mode}
-        </span>
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-0 mb-3">
+        <div className="flex items-center gap-2">
+          <Icon name={data.mode === 'TRAIN' ? 'train' : 'car'} size={20} />
+          <span className="font-semibold text-base text-white">
+            {data.mode}
+          </span>
+        </div>
         {isGreen && (
-          <span className="bg-primary bg-opacity-20 text-primary px-2 py-1 rounded-md text-xs font-bold uppercase">
-            🌿 GREEN CHOICE
+          <span className="inline-flex items-center gap-1 bg-emerald-500/20 text-emerald-400 px-3 py-1.5 rounded-lg text-xs font-bold uppercase">
+            <Icon name="leaf" size={12} />
+            GREEN CHOICE
           </span>
         )}
       </div>
-      <div className="text-sm text-text-secondary">
-        <strong className="text-text-primary">{data.distance_km} km</strong> •{' '}
-        <span className={isGreen ? 'text-success' : 'text-error'}>
-          {data.total_co2_kg} kg CO₂
-        </span>
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <div className="flex flex-col">
+          <span className="text-slate-400">Distance</span>
+          <span className="font-semibold text-white">{data.distance_km} km</span>
+        </div>
+        <div className="flex flex-col">
+          <span className="text-slate-400">CO₂ Emissions</span>
+          <span className={`font-semibold ${isGreen ? 'text-emerald-400' : 'text-amber-400'}`}>
+            {data.total_co2_kg} kg
+          </span>
+        </div>
       </div>
+      {data.duration && (
+        <div className="mt-3 pt-3 border-t border-slate-700">
+          <div className="flex items-center gap-2 text-slate-300">
+            <Icon name="clock" size={16} />
+            <span>{data.duration}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
-const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
+const ChatInterface = ({ initialMessage, onRouteUpdate, compact = false, onClose }) => {
   const [messages, setMessages] = useState([
     {
       role: 'model',
-      text: "Hello! I am your **Global Route Optimizer**.\n\nWhere are we heading?"
+      text: "Hello! I'm your **Route Optimizer AI**.\n\nTell me where you're starting from and where you'd like to go!"
     }
   ]);
   const [input, setInput] = useState('');
@@ -50,6 +69,7 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
   const scrollRef = useRef(null);
   const hasAutoSent = useRef(false);
 
+  // Auto-scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -74,12 +94,10 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
           updatedHistory
         );
 
-        console.log("🔍 RAW AGENT RESPONSE:", response);
-
         const aiText = String(
           response?.agent_response ||
           response?.ui_message ||
-          'Route optimized.'
+          'Route optimized successfully.'
         );
 
         const routeData = response?.route_data || null;
@@ -104,11 +122,12 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
           { role: 'model', text: aiText, routeData }
         ]);
       } catch (error) {
+        console.error("Chat error:", error);
         setMessages(prev => [
           ...prev,
           {
             role: 'model',
-            text: '⚠️ **Connection error.** Please check your network.'
+            text: "⚠️ **Connection issue.** Please check your network and try again."
           }
         ]);
       } finally {
@@ -121,56 +140,91 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
   useEffect(() => {
     if (initialMessage && !hasAutoSent.current) {
       hasAutoSent.current = true;
-      handleSendMessage(initialMessage);
+      setTimeout(() => handleSendMessage(initialMessage), 500);
     }
   }, [initialMessage, handleSendMessage]);
 
   return (
-    <div className="flex flex-col h-screen w-full max-w-[800px] mx-auto bg-bg-primary font-sans">
-      {/* Simple Header with Green Background */}
-      <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-4 shadow-lg">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <i className="fas fa-globe text-3xl text-text-on-primary"></i>
-            <div>
-              <h1 className="text-xl font-bold text-text-on-primary m-0">Route Optimizer</h1>
-              <p className="text-xs text-text-on-primary opacity-90 m-0">Powered by AI • Eco-friendly routes</p>
+    <div className={`flex flex-col h-full w-full bg-slate-900 ${compact ? '' : 'max-w-4xl mx-auto'}`}>
+      {/* Single Clean Header with Close Button */}
+      <div className="flex-shrink-0 bg-gradient-to-r from-slate-800 to-slate-900 border-b border-slate-700">
+        <div className="px-4 sm:px-6 py-3 sm:py-4">
+          <div className="flex items-center justify-between">
+            {/* Left side: AI Assistant info */}
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-emerald-500/20 rounded-lg">
+                <Icon name="bot" size={compact ? 20 : 24} className="text-emerald-400" />
+              </div>
+              <div>
+                <h1 className="font-semibold text-white text-sm sm:text-base">
+                  AI Route Assistant
+                </h1>
+                <p className="text-xs text-slate-400">
+                  Get eco-friendly route suggestions
+                </p>
+              </div>
+            </div>
+            
+            {/* Right side: Close button and CO₂ Stats */}
+            <div className="flex items-center gap-3">
+              {/* CO₂ Saved Stats */}
+              <div className="hidden sm:flex items-center gap-2 bg-slate-800/50 px-3 sm:px-4 py-2 rounded-lg">
+                <Icon name="leaf" size={compact ? 14 : 16} className="text-emerald-400" />
+                <div className="text-right">
+                  <div className="text-xs text-slate-400">CO₂ Saved</div>
+                  <div className="text-sm sm:text-base font-bold text-white">{totalSavings.toFixed(1)} kg</div>
+                </div>
+              </div>
+              
+              {/* Close Button */}
+              {onClose && (
+                <button
+                  onClick={onClose}
+                  className="p-2 rounded-lg hover:bg-slate-800 transition text-slate-400 hover:text-white"
+                  aria-label="Close chat"
+                >
+                  <Icon name="x" size={20} />
+                </button>
+              )}
             </div>
           </div>
           
-          <div className="flex items-center gap-2 bg-text-on-primary bg-opacity-20 px-4 py-2 rounded-lg backdrop-blur-sm">
-            <i className="fas fa-leaf text-text-on-primary"></i>
-            <div className="text-right">
-              <div className="text-xs text-text-on-primary opacity-80">CO₂ Saved</div>
-              <div className="text-lg font-bold text-text-on-primary">{totalSavings.toFixed(1)} kg</div>
+          {/* CO₂ Stats for mobile (below the header) */}
+          <div className="sm:hidden mt-3 pt-3 border-t border-slate-700">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Icon name="leaf" size={16} className="text-emerald-400" />
+                <span className="text-sm text-slate-400">Total CO₂ Saved:</span>
+              </div>
+              <div className="text-base font-bold text-white">{totalSavings.toFixed(1)} kg</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Messages Area */}
+      {/* Messages Area - Improved spacing */}
       <div 
         ref={scrollRef} 
-        className="flex-1 overflow-y-auto p-6 bg-bg-secondary"
+        className="flex-1 overflow-y-auto min-h-0 p-3 sm:p-4 lg:p-5 bg-slate-950"
       >
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3 sm:gap-4 max-w-3xl mx-auto">
           {messages.map((msg, i) => (
             <div
               key={i}
-              className={`flex animate-slideInUp ${
+              className={`flex animate-fadeIn ${
                 msg.role === 'user'
                   ? 'justify-end'
                   : 'justify-start'
               }`}
             >
               <div 
-                className={`max-w-[85%] px-6 py-4 rounded-2xl shadow-sm ${
+                className={`max-w-[90%] sm:max-w-[85%] px-4 py-3 sm:px-5 sm:py-4 rounded-xl sm:rounded-2xl ${
                   msg.role === 'user'
-                    ? 'bg-gradient-to-br from-primary to-primary-dark text-text-on-primary'
-                    : 'bg-surface text-text-primary border border-border'
+                    ? 'bg-gradient-to-br from-emerald-600 to-emerald-700 text-white'
+                    : 'bg-slate-800/80 text-slate-100 border border-slate-700'
                 }`}
               >
-                <div className="whitespace-pre-wrap text-base leading-relaxed markdown-content">
+                <div className="whitespace-pre-wrap text-sm sm:text-base leading-relaxed markdown-content">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
                     {msg.text}
                   </ReactMarkdown>
@@ -182,55 +236,62 @@ const ChatInterface = ({ initialMessage, onRouteUpdate }) => {
           ))}
 
           {isLoading && (
-            <div className="flex items-center gap-2 text-text-secondary text-sm italic px-2 animate-pulse">
-              <span className="w-4 h-4 border-2 border-border border-t-primary rounded-full animate-spin"></span>
-              <span>Optimizing paths...</span>
+            <div className="flex items-center gap-3 text-slate-400 text-sm px-2 animate-pulse">
+              <div className="w-5 h-5 border-2 border-slate-600 border-t-emerald-500 rounded-full animate-spin" />
+              <span>Finding the best eco-friendly route...</span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Input Area - Fixed at Bottom */}
-      <div className="sticky bottom-0 p-6 bg-bg-primary border-t border-border shadow-lg">
-        <div className="flex gap-3 items-end">
-          <div className="flex-1 relative">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
-              className="w-full px-6 py-4 pr-12 rounded-2xl border border-border bg-surface text-text-primary font-sans text-base outline-none transition-all duration-base focus:border-primary focus:shadow-glow-sm disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-text-tertiary"
-              placeholder="Describe your journey..."
-              disabled={isLoading}
-            />
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 text-text-tertiary">
-              <i className="fas fa-route text-sm"></i>
+      {/* Input Area - Fixed but with proper spacing */}
+      <div className="flex-shrink-0 p-3 sm:p-4 lg:p-5 bg-slate-900 border-t border-slate-800 shadow-lg">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex gap-2 sm:gap-3 items-end">
+            <div className="flex-1 relative">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                className="w-full px-4 py-3 pr-10 sm:px-5 sm:py-4 rounded-xl sm:rounded-lg border border-slate-600 bg-slate-800 text-white text-sm sm:text-base outline-none transition-all focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-slate-500"
+                placeholder="Describe your journey (e.g., 'From Lagos to Abuja avoiding tolls')..."
+                disabled={isLoading}
+              />
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">
+                <Icon name="route" size={18} />
+              </div>
             </div>
-          </div>
-          
-          <button
-            onClick={() => handleSendMessage()}
-            disabled={isLoading || !input.trim()}
-            className="group relative px-6 h-[56px] bg-gradient-to-br from-primary to-primary-dark text-text-on-primary border-none rounded-2xl font-bold text-base cursor-pointer transition-all duration-base shadow-button hover:enabled:shadow-button-hover hover:enabled:scale-105 active:enabled:scale-95 disabled:opacity-50 disabled:cursor-not-allowed overflow-hidden"
-          >
-            <span className="relative z-10 flex items-center gap-2">
+            
+            <button
+              onClick={() => handleSendMessage()}
+              disabled={isLoading || !input.trim()}
+              className="flex-shrink-0 w-12 h-12 sm:w-auto sm:px-5 sm:h-14 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl sm:rounded-lg font-medium text-sm sm:text-base transition-all hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
               {isLoading ? (
                 <>
-                  <span className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
-                  <span>Planning</span>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span className="hidden sm:inline">Planning</span>
                 </>
               ) : (
                 <>
-                  <span>Plan</span>
-                  <i className="fas fa-paper-plane text-sm"></i>
+                  <Icon name="send" size={18} className="sm:hidden" />
+                  <span className="hidden sm:inline">Send</span>
+                  <Icon name="send" size={18} className="hidden sm:block" />
                 </>
               )}
-            </span>
-          </button>
-        </div>
-        
-        <div className="mt-3 flex items-center justify-center gap-2 text-xs text-text-tertiary">
-          <i className="fas fa-info-circle"></i>
-          <span>Press Enter to send • Shift+Enter for new line</span>
+            </button>
+          </div>
+          
+          <div className="mt-2 sm:mt-3 flex items-center justify-center gap-2 text-xs text-slate-500">
+            <Icon name="info" size={12} />
+            <span>Press Enter to send</span>
+          </div>
         </div>
       </div>
     </div>
