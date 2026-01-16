@@ -41,7 +41,7 @@ function Home() {
               variant="primary"
               size="lg"
               fullWidth
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/login")}
             >
               Sign In
             </Button>
