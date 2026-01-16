@@ -1,5 +1,5 @@
 // src/pages/Signup.jsx
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../components/Common/Button";
 import Input from "../components/Common/Input";
@@ -7,6 +7,79 @@ import Icon from "../components/Common/Icon";
 
 function Signup() {
   const navigate = useNavigate();
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [success, setSuccess] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    
+    // Validation
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+    
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const API_URL = process.env.REACT_APP_AGENT_API_URL;
+      const fullUrl = `${API_URL}/auth/register`;
+      console.log("API_URL:", API_URL);
+      console.log("Full URL being fetched:", fullUrl);
+      console.log("Payload:", { username, email, password });
+      
+      const response = await fetch(fullUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          username, 
+          email, 
+          password 
+        }),
+      });
+
+      const data = await response.json();
+      console.log("Response data:", data);
+
+      if (!response.ok) {
+        setError(data.message || data.error || 'Signup failed. Please try again.');
+        setIsLoading(false);
+        return;
+      }
+
+      // Success
+      setSuccess('Account created successfully! Redirecting to login...');
+      
+      // Store token if provided
+      if (data.token) {
+        sessionStorage.setItem('authToken', data.token);
+      }
+      
+      // Redirect to login after 2 seconds
+      setTimeout(() => {
+        navigate('/login');
+      }, 2000);
+
+    } catch (err) {
+      console.error("Signup error:", err);
+      setError('Unable to connect to server. Please try again.');
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-gradient-to-b from-slate-950 to-slate-900 overflow-y-auto">
@@ -34,34 +107,71 @@ function Signup() {
             </div>
 
             {/* Signup Form */}
-            <div className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <Input
-                label="Full Name"
-                placeholder="John Doe"
+                label="Username"
+                placeholder="Choose a username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                disabled={isLoading}
                 fullWidth
+                required
               />
 
               <Input
                 label="Email Address"
                 type="email"
                 placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={isLoading}
                 fullWidth
+                required
               />
 
               <Input
                 label="Password"
                 type="password"
-                placeholder="••••••••"
+                placeholder="•••••••• (min 6 characters)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={isLoading}
                 fullWidth
+                required
               />
+
+              <Input
+                label="Confirm Password"
+                type="password"
+                placeholder="••••••••"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                disabled={isLoading}
+                fullWidth
+                required
+              />
+
+              {error && (
+                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                  {error}
+                </div>
+              )}
+
+              {success && (
+                <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm">
+                  {success}
+                </div>
+              )}
 
               <div className="pt-2">
                 <Button
                   variant="primary"
                   size="lg"
                   fullWidth
+                  disabled={isLoading || !username || !email || !password || !confirmPassword}
+                  type="submit"
                 >
-                  Sign Up
+                  {isLoading ? 'Creating Account...' : 'Sign Up'}
                 </Button>
               </div>
 
@@ -74,12 +184,25 @@ function Signup() {
 
               {/* Google Auth */}
               <button
+                type="button"
                 className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm sm:text-base font-medium hover:bg-slate-800 transition"
               >
                 <Icon name="google" size={20} />
                 Continue with Google
               </button>
-            </div>
+            </form>
+
+            {/* Terms & Privacy */}
+            <p className="text-xs text-slate-500 text-center px-4">
+              By signing up, you agree to our{" "}
+              <button className="text-emerald-400 hover:text-emerald-300 transition">
+                Terms of Service
+              </button>{" "}
+              and{" "}
+              <button className="text-emerald-400 hover:text-emerald-300 transition">
+                Privacy Policy
+              </button>
+            </p>
 
             {/* Footer */}
             <div className="text-center text-sm text-slate-400 pt-2">
@@ -87,6 +210,7 @@ function Signup() {
               <button
                 onClick={() => navigate("/login")}
                 className="text-emerald-400 hover:text-emerald-300 font-medium transition"
+                disabled={isLoading}
               >
                 Sign In
               </button>
