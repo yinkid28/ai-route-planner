@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Button from '../components/Common/Button';
+import Input from '../components/Common/Input';
+import Icon from '../components/Common/Icon';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -48,105 +51,98 @@ const Login = () => {
   };
 
   return (
-    <div style={{
-      height: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'var(--color-bg-primary)',
-      color: 'var(--color-text-primary)',
-    }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div>
-          <label style={{
-            display: 'block',
-            marginBottom: '8px',
-            fontWeight: '500',
-            fontSize: '14px',
-          }}>
-            Username
-          </label>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="Enter your username"
-            disabled={isLoading}
-            style={{
-              width: '100%',
-              padding: '10px 12px',
-              borderRadius: '6px',
-              border: '1px solid var(--color-border)',
-              background: 'var(--color-bg-primary)',
-              color: 'var(--color-text-primary)',
-              fontSize: '14px',
-              boxSizing: 'border-box',
-              opacity: isLoading ? 0.6 : 1,
-            }}
-            required
-          />
-        </div>
+    <div className="fixed inset-0 bg-gradient-to-b from-slate-950 to-slate-900 overflow-y-auto">
+      <div className="min-h-full flex items-center justify-center p-4">
+        <div className="w-full max-w-md mx-auto py-8">
+          <div className="flex flex-col gap-6">
+            
+            {/* Logo & Branding */}
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-emerald-500 bg-emerald-500/10 flex items-center justify-center shadow-[0_0_40px_rgba(16,185,129,0.35)]">
+                <Icon
+                  name="navigation"
+                  size={32}
+                  className="animate-spin-slow"
+                />
+              </div>
 
-        <div>
-          <label style={{
-            display: 'block',
-            marginBottom: '8px',
-            fontWeight: '500',
-            fontSize: '14px',
-          }}>
-            Password
-          </label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
-            disabled={isLoading}
-            style={{
-              width: '100%',
-              padding: '10px 12px',
-              borderRadius: '6px',
-              border: '1px solid var(--color-border)',
-              background: 'var(--color-bg-primary)',
-              color: 'var(--color-text-primary)',
-              fontSize: '14px',
-              boxSizing: 'border-box',
-              opacity: isLoading ? 0.6 : 1,
-            }}
-            required
-          />
-        </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white">
+                Welcome Back
+              </h1>
 
-        {error && (
-          <div style={{
-            padding: '12px',
-            borderRadius: '6px',
-            background: 'rgba(220, 38, 38, 0.1)',
-            color: 'var(--color-text-primary)',
-            fontSize: '14px',
-            border: '1px solid rgba(220, 38, 38, 0.3)',
-          }}>
-            {error}
+              <p className="text-sm sm:text-base text-slate-400 max-w-sm">
+                Sign in to continue optimizing your routes
+              </p>
+            </div>
+
+            {/* Login Form */}
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <Input
+                label="Username"
+                placeholder="Enter your username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                disabled={isLoading}
+                fullWidth
+              />
+
+              <Input
+                label="Password"
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={isLoading}
+                fullWidth
+              />
+
+              {error && (
+                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                  {error}
+                </div>
+              )}
+
+              <div className="pt-2">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  disabled={isLoading || !username || !password}
+                  type="submit"
+                >
+                  {isLoading ? 'Logging in...' : 'Login'}
+                </Button>
+              </div>
+
+              {/* Divider */}
+              <div className="flex items-center gap-3 my-1">
+                <div className="flex-1 h-px bg-slate-700" />
+                <span className="text-xs text-slate-400">OR</span>
+                <div className="flex-1 h-px bg-slate-700" />
+              </div>
+
+              {/* Google Auth */}
+              <button
+                type="button"
+                className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm sm:text-base font-medium hover:bg-slate-800 transition"
+              >
+                <Icon name="google" size={20} />
+                Continue with Google
+              </button>
+            </form>
+
+            {/* Footer */}
+            <div className="text-center text-sm text-slate-400 pt-2">
+              Don't have an account?{" "}
+              <button
+                onClick={() => navigate('/signup')}
+                className="text-emerald-400 hover:text-emerald-300 font-medium transition"
+              >
+                Sign Up
+              </button>
+            </div>
           </div>
-        )}
-
-        <button
-          onClick={handleSubmit}
-          disabled={isLoading || !username || !password}
-          style={{
-            padding: '12px',
-            borderRadius: '6px',
-            border: 'none',
-            background: isLoading ? 'var(--color-border)' : 'var(--color-primary)',
-            color: '#fff',
-            fontSize: '16px',
-            fontWeight: '600',
-            cursor: isLoading ? 'not-allowed' : 'pointer',
-            opacity: (isLoading || !username || !password) ? 0.6 : 1,
-            transition: 'opacity 0.2s',
-          }}>
-          {isLoading ? 'Logging in...' : 'Login'}
-        </button>
+        </div>
       </div>
     </div>
   );
