@@ -13,6 +13,7 @@ import UserProfile from './pages/UserProfile';
 import RecentRoutes from './pages/RecentRoutes';
 import SavedLocations from './pages/SavedLocations';
 import AccountCredits from './pages/AccountCredits';
+import Login from './pages/Login';
 
 function App() {
   return (
@@ -45,7 +46,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             
             {/* Login redirects to dashboard */}
-            <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/login" element={<Login/>} />
             
             {/* Catch all - redirect to home */}
             <Route path="*" element={<Navigate to="/" replace />} />
