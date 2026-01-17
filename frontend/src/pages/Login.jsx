@@ -6,7 +6,7 @@ import Icon from '../components/Common/Icon';
 
 const Login = () => {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState(''); // Changed from username to email
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -26,7 +26,7 @@ const Login = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ email, password }),
       });
 
       const data = await response.json();
@@ -37,14 +37,17 @@ const Login = () => {
         return;
       }
 
-      // Store token/auth data if needed
+      // Store token/auth data
       if (data.token) {
         sessionStorage.setItem('authToken', data.token);
+        sessionStorage.setItem('userId', data.userId);
+        console.log('Login successful, token stored');
       }
 
       // Redirect to dashboard on success
       navigate('/dashboard');
     } catch (err) {
+      console.error('Login error:', err);
       setError('Unable to connect to server. Please try again.');
       setIsLoading(false);
     }
@@ -78,10 +81,11 @@ const Login = () => {
             {/* Login Form */}
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <Input
-                label="Username"
-                placeholder="Enter your username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                label="Email"
+                type="email"
+                placeholder="Enter your email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 disabled={isLoading}
                 fullWidth
               />
@@ -107,7 +111,7 @@ const Login = () => {
                   variant="primary"
                   size="lg"
                   fullWidth
-                  disabled={isLoading || !username || !password}
+                  disabled={isLoading || !email || !password}
                   type="submit"
                 >
                   {isLoading ? 'Logging in...' : 'Login'}

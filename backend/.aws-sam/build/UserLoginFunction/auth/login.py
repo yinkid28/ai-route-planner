@@ -23,13 +23,16 @@ def lambda_handler(event, context):
 
     try:
         body = json.loads(event.get("body", "{}"))
-        username = body.get("username")
+        email = body.get("email")  # Changed from username to email
         password = body.get("password")
 
-        # 1. Look up user by username using GSI
+        if not email or not password:
+            return {"statusCode": 400, "headers": cors_headers, "body": json.dumps({"message": "Email and password are required"})}
+
+        # 1. Look up user by email using EmailIndex GSI
         response = users_table.query(
-            IndexName='username-index',
-            KeyConditionExpression=Key('username').eq(username)
+            IndexName='EmailIndex',  # Changed from username-index to EmailIndex
+            KeyConditionExpression=Key('email').eq(email)
         )
 
         if not response['Items']:
@@ -43,15 +46,23 @@ def lambda_handler(event, context):
             token = jwt.encode(
                 {
                     'userId': user_record['userId'],
-                    'username': username,
+                    'username': user_record.get('username', email),  # Fallback to email if username doesn't exist
                     'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=3)
                 },
                 SECRET_KEY,
                 algorithm='HS256'
             )
-            return {"statusCode": 200, "headers": cors_headers, "body": json.dumps({'token': token})}
+            return {
+                "statusCode": 200, 
+                "headers": cors_headers, 
+                "body": json.dumps({
+                    'token': token,
+                    'userId': user_record['userId']
+                })
+            }
         else:
             return {"statusCode": 401, "headers": cors_headers, "body": json.dumps({"message": "Invalid credentials"})}
 
     except Exception as e:
+        print(f"Login error: {str(e)}")  # Added logging
         return {"statusCode": 500, "headers": cors_headers, "body": json.dumps({"message": str(e)})}
