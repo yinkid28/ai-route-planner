@@ -35,7 +35,7 @@ function Signup() {
 
     try {
       const API_URL = process.env.REACT_APP_AGENT_API_URL;
-      const fullUrl = `${API_URL}/auth/register`;
+      const fullUrl = `${API_URL}/auth/signup`;
       console.log("API_URL:", API_URL);
       console.log("Full URL being fetched:", fullUrl);
       console.log("Payload:", { username, email, password });

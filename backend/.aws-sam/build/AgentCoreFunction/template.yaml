@@ -113,6 +113,11 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref UsersTable
+      Environment:
+        Variables:
+          SECRET_KEY: !Ref SecretKey
+          USERS_TABLE: !Ref UsersTable
+          GOOGLE_CLIENT_ID: !Ref GoogleClientId
       Events:
         GoogleAuthAPI:
           Type: Api
@@ -120,6 +125,8 @@ Resources:
             Path: /auth/google
             Method: post
             RestApiId: !Ref OptiRouteApi
+            Auth:
+              Authorizer: NONE
 
   # === CORE AI AGENT FUNCTION ===
   AgentCoreFunction:

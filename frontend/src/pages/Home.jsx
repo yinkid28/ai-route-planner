@@ -1,15 +1,65 @@
-// src/pages/Home.jsx
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { jwtDecode } from "jwt-decode"; 
 import Button from "../components/Common/Button";
 import Icon from "../components/Common/Icon";
+
+// Note: Replace these with your actual env variables
+const API_BASE = process.env.REACT_APP_AGENT_API_URL;
+const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID;
 
 function Home() {
   const navigate = useNavigate();
 
   const handleGoogleAuth = () => {
-    // Replace with backend Google OAuth endpoint if different
-    window.location.href = "http://localhost:8000/auth/google";
+    // 1. Check if Google SDK is loaded in index.html
+    if (!window.google?.accounts?.oauth2) {
+      console.error("Google SDK not loaded.");
+      alert("Google Sign-In is currently unavailable. Please refresh.");
+      return;
+    }
+
+    // 2. Initialize the Token Client (Popup flow)
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: "email profile openid",
+      callback: async (tokenResponse) => {
+        if (!tokenResponse || !tokenResponse.access_token) {
+          console.error("Failed to authenticate with Google.");
+          return;
+        }
+
+        try {
+          // 3. Send Access Token to your AWS Lambda endpoint
+          const res = await fetch(`${API_BASE}/auth/google`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ access_token: tokenResponse.access_token }),
+          });
+
+          const result = await res.json();
+
+          if (res.ok && result.token) {
+            // 4. Decode and save the internal JWT
+            const decoded = jwtDecode(result.token);
+            localStorage.setItem("token", `Bearer ${result.token}`);
+            localStorage.setItem("userId", decoded.userId);
+            localStorage.setItem("username", decoded.username || "Google User");
+            
+            // 5. Navigate to your app dashboard
+            navigate("/dashboard");
+          } else {
+            alert(result.message || "Google authentication failed.");
+          }
+        } catch (err) {
+          console.error("Google Auth error:", err);
+          alert("An error occurred during Google Sign-In.");
+        }
+      },
+    });
+
+    // 3. Request the popup
+    client.requestAccessToken();
   };
 
   return (
@@ -42,7 +92,6 @@ function Home() {
           </p>
 
           <div className="flex flex-col gap-3 sm:gap-4 w-full">
-            {/* Sign In */}
             <Button
               variant="primary"
               size="lg"
@@ -52,7 +101,6 @@ function Home() {
               Sign In
             </Button>
 
-            {/* Sign Up */}
             <Button
               variant="secondary"
               size="lg"
@@ -62,7 +110,7 @@ function Home() {
               Sign Up
             </Button>
 
-            {/* Google Auth */}
+            {/* Google Auth Button using the new logic */}
             <button
               onClick={handleGoogleAuth}
               className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border border-slate-700 bg-slate-900 text-sm sm:text-base text-white font-medium hover:bg-slate-800 transition"
@@ -81,7 +129,6 @@ function Home() {
         </div>
       </div>
 
-      {/* Help Button */}
       <button
         title="Help"
         className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center shadow-md hover:-translate-y-1 hover:shadow-xl transition"

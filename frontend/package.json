@@ -9,6 +9,7 @@
     "@fortawesome/react-fontawesome": "^3.1.1",
     "@mapbox/polyline": "^1.2.1",
     "@vis.gl/react-google-maps": "^1.7.1",
+    "jwt-decode": "^4.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-markdown": "^10.1.0",
