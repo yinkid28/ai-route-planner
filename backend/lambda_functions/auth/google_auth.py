@@ -3,17 +3,17 @@ import os
 import jwt
 import datetime
 import uuid
-import requests
 import boto3
+import urllib.request
+import urllib.error
 from boto3.dynamodb.conditions import Key
 
-# Environment variables - ensure these are set in the OptiRoute Lambda
-GOOGLE_CLIENT_ID = os.environ['GOOGLE_CLIENT_ID']
-SECRET_KEY = os.environ['SECRET_KEY']
+# Use .get() to avoid crashes if variables are missing
+SECRET_KEY = os.environ.get('SECRET_KEY', 'your-fallback-secret')
+users_table_name = os.environ.get('USERS_TABLE', 'OptiRoute_Users')
 
 dynamodb = boto3.resource('dynamodb')
-# ✅ Targeted to the isolated table for OptiRoute
-users_table = dynamodb.Table('OptiRoute_Users') 
+users_table = dynamodb.Table(users_table_name)
 
 def lambda_handler(event, context):
     cors_headers = {
@@ -24,70 +24,56 @@ def lambda_handler(event, context):
     }
 
     if event.get('httpMethod') == 'OPTIONS':
-        return {"statusCode": 200, "headers": cors_headers, "body": json.dumps({"message": "CORS OK"})}
+        return {"statusCode": 200, "headers": cors_headers, "body": json.dumps({"message": "OK"})}
 
     try:
         body = json.loads(event.get("body", "{}"))
         access_token = body.get("access_token")
 
         if not access_token:
-            return {
-                "statusCode": 400,
-                "headers": cors_headers,
-                "body": json.dumps({"message": "Missing access_token"})
-            }
+            return {"statusCode": 400, "headers": cors_headers, "body": json.dumps({"message": "Missing access_token"})}
 
-        # 1. Fetch user info from Google
-        user_info_response = requests.get(
-            "https://www.googleapis.com/oauth2/v1/userinfo",
-            params={"alt": "json"},
-            headers={"Authorization": f"Bearer {access_token}"}
-        )
+        # 1. Fetch user info using urllib (NO EXTERNAL REQUESTS LIBRARY NEEDED)
+        url = "https://www.googleapis.com/oauth2/v1/userinfo?alt=json"
+        req = urllib.request.Request(url)
+        req.add_header('Authorization', f'Bearer {access_token}')
 
-        if user_info_response.status_code != 200:
-            return {
-                "statusCode": 401,
-                "headers": cors_headers,
-                "body": json.dumps({"message": "Invalid Google access_token"})
-            }
+        try:
+            with urllib.request.urlopen(req) as response:
+                idinfo = json.loads(response.read().decode())
+        except Exception as e:
+            print(f"Google API Error: {str(e)}")
+            return {"statusCode": 401, "headers": cors_headers, "body": json.dumps({"message": "Invalid Google token"})}
 
-        idinfo = user_info_response.json()
-        google_user_id = idinfo.get('id')
         email = idinfo.get('email', '').lower()
         name = idinfo.get('name', '')
         picture = idinfo.get('picture', '')
 
-        if not email:
-            return {"statusCode": 400, "headers": cors_headers, "body": json.dumps({"message": "Email not found"})}
-
-        # 2. Check if user exists in OptiRoute_Users by email 
-        # (Ensure you have an 'EmailIndex' on the new table)
-        response = users_table.query(
+        # 2. DynamoDB Logic
+        # Check if user exists via EmailIndex
+        res = users_table.query(
             IndexName='EmailIndex', 
             KeyConditionExpression=Key('email').eq(email)
         )
 
-        if not response['Items']:
-            # Create a new isolated user record
+        if not res['Items']:
             user_id = str(uuid.uuid4())
             username = name or email.split("@")[0]
             users_table.put_item(
                 Item={
-                    'user_id': user_id,
+                    'userId': user_id, # camelCase to match your Frontend/Authorizer
                     'email': email,
                     'username': username,
-                    'google_id': google_user_id,
                     'picture': picture,
-                    'created_at': datetime.datetime.utcnow().isoformat(),
-                    'app_context': 'OptiRoute' # Identity tag
+                    'created_at': datetime.datetime.utcnow().isoformat()
                 }
             )
         else:
-            user_item = response['Items'][0]
-            user_id = user_item['user_id']
+            user_item = res['Items'][0]
+            user_id = user_item['userId']
             username = user_item.get('username', email.split("@")[0])
 
-        # 3. Create project-specific JWT
+        # 3. Sign JWT
         app_token = jwt.encode(
             {
                 'userId': user_id,
@@ -100,10 +86,11 @@ def lambda_handler(event, context):
         )
 
         return {
-            "statusCode": 200,
-            "headers": cors_headers,
+            "statusCode": 200, 
+            "headers": cors_headers, 
             "body": json.dumps({'token': app_token})
         }
 
     except Exception as e:
+        print(f"Global Error: {str(e)}")
         return {"statusCode": 500, "headers": cors_headers, "body": json.dumps({"message": str(e)})}
