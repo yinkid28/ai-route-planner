@@ -206,49 +206,53 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Chat Panel - Responsive Overlay */}
+      {/* Overlay - Always rendered but toggled */}
       {chatOpen && (
-        <>
-          {/* Overlay */}
-          <div 
-            className="fixed inset-0 bg-black/60 z-40" 
-            onClick={() => setChatOpen(false)} 
-          />
-          
-          {/* Chat Panel */}
-          <div className="fixed top-0 right-0 h-full w-full sm:w-[500px] lg:w-[550px] bg-slate-950 z-50 
-                        animate-slideInRight shadow-2xl flex flex-col">
-            {/* Chat Header */}
-            <div className="flex-shrink-0 p-4 sm:p-6 flex justify-between items-center border-b border-slate-800 bg-slate-900">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-emerald-500/20 rounded-lg">
-                  <Icon name="bot" size={20} className="sm:w-6 sm:h-6 text-emerald-400" />
-                </div>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-semibold text-emerald-400">AI Route Assistant</h3>
-                  <p className="text-xs sm:text-sm text-slate-400">Get personalized route suggestions</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setChatOpen(false)}
-                className="p-2 rounded-lg hover:bg-slate-800 transition"
-                aria-label="Close chat"
-              >
-                <Icon name="close" size={20} className="sm:w-6 sm:h-6" />
-              </button>
+        <div 
+          className="fixed inset-0 bg-black/60 z-40 transition-opacity" 
+          onClick={() => setChatOpen(false)} 
+        />
+      )}
+
+      {/* Chat Panel - Persistent (always mounted, just toggled visibility) */}
+      <div 
+        className={`fixed top-0 right-0 h-full flex flex-col z-50 
+          transition-all duration-300 ${
+            chatOpen 
+              ? 'w-full sm:w-[500px] lg:w-[550px] opacity-100 translate-x-0' 
+              : 'w-0 opacity-0 translate-x-full pointer-events-none'
+          } bg-slate-950 shadow-2xl`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Chat Header */}
+        <div className="flex-shrink-0 p-4 sm:p-6 flex justify-between items-center border-b border-slate-800 bg-slate-900">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-emerald-500/20 rounded-lg">
+              <Icon name="bot" size={20} className="sm:w-6 sm:h-6 text-emerald-400" />
             </div>
-            
-            {/* Chat Interface */}
-            <div className="flex-1 min-h-0">
-              <ChatInterface 
-                initialMessage={routeQuery} 
-                onRouteUpdate={handleRouteUpdate} 
-                compact={true}
-              />
+            <div>
+              <h3 className="text-lg sm:text-xl font-semibold text-emerald-400">AI Route Assistant</h3>
+              <p className="text-xs sm:text-sm text-slate-400">Get personalized route suggestions</p>
             </div>
           </div>
-        </>
-      )}
+          <button 
+            onClick={() => setChatOpen(false)}
+            className="p-2 rounded-lg hover:bg-slate-800 transition"
+            aria-label="Close chat"
+          >
+            <Icon name="close" size={20} className="sm:w-6 sm:h-6" />
+          </button>
+        </div>
+        
+        {/* Chat Interface */}
+        <div className="flex-1 min-h-0">
+          <ChatInterface 
+            initialMessage={routeQuery} 
+            onRouteUpdate={handleRouteUpdate} 
+            compact={true}
+          />
+        </div>
+      </div>
 
       {/* Sidebar Menu - Responsive */}
       {menuOpen && (

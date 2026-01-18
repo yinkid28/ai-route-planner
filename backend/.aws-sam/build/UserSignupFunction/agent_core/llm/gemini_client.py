@@ -5,13 +5,22 @@ from lambda_functions.agent_core.llm.prompts import get_system_instruction
 from shared.logger import LOG
 
 
+class GeminiTransportError(Exception):
+    pass
+
+
+class GeminiEmptyCandidateError(Exception):
+    pass
+
+
 class GeminiClient:
     """
-    Thin Gemini 3 client.
-    - Registers tools
-    - Sends conversation history
-    - Returns raw model output
-    - NEVER executes tools
+    Production-grade Gemini 3 client.
+
+    Guarantees:
+    - Returns a valid candidate OR raises an exception.
+    - Never encodes failure as fake data.
+    - Preserves thought signatures and tool calling.
     """
 
     def __init__(self):
@@ -22,7 +31,6 @@ class GeminiClient:
 
         self.model_id = "gemini-3-flash-preview"
 
-        # Tool declarations (schemas ONLY – no execution here)
         self.tools = [
             types.Tool(
                 function_declarations=[
@@ -32,18 +40,11 @@ class GeminiClient:
                         parameters={
                             "type": "object",
                             "properties": {
-                                "origin": {
-                                    "type": "string",
-                                    "description": "Starting location"
-                                },
-                                "destination": {
-                                    "type": "string",
-                                    "description": "Destination location"
-                                },
+                                "origin": {"type": "string"},
+                                "destination": {"type": "string"},
                                 "mode": {
                                     "type": "string",
-                                    "enum": ["DRIVE", "WALK", "BICYCLE", "TRANSIT"],
-                                    "description": "Transport mode"
+                                    "enum": ["DRIVE", "WALK", "BICYCLE", "TRANSIT"]
                                 }
                             },
                             "required": ["origin", "destination"]
@@ -64,13 +65,9 @@ class GeminiClient:
                                         "BUS",
                                         "WALK",
                                         "BICYCLE"
-                                    ],
-                                    "description": "The method of transportation"
+                                    ]
                                 },
-                                "distance_km": {
-                                    "type": "number",
-                                    "description": "The distance in kilometers"
-                                }
+                                "distance_km": {"type": "number"}
                             },
                             "required": ["mode", "distance_km"]
                         }
@@ -81,14 +78,18 @@ class GeminiClient:
 
     def get_chat_response(self, history):
         """
-        Sends conversation history to Gemini and returns the raw candidate.
-        Tool execution is handled entirely by the agent.
+        Returns a valid Gemini candidate or raises.
+
+        This function NEVER returns an invalid state.
         """
 
         config = types.GenerateContentConfig(
             system_instruction=get_system_instruction(),
             tools=self.tools,
             temperature=1.0,
+            thinking_config=types.ThinkingConfig(
+                include_thoughts=True
+            ),
             tool_config=types.ToolConfig(
                 function_calling_config=types.FunctionCallingConfig(
                     mode="AUTO"
@@ -103,22 +104,22 @@ class GeminiClient:
                 config=config
             )
 
-            if not response.candidates:
-                LOG.error("Gemini returned no candidates.")
-                return {"candidate": None}
-
-            candidate = response.candidates[0]
-
-            LOG.info(
-                f"Gemini response received with "
-                f"{len(candidate.content.parts)} parts."
-            )
-
-            return {"candidate": candidate}
-
         except Exception as e:
-            LOG.error(f"Gemini API error: {str(e)}")
-            return {
-                "candidate": None,
-                "error": str(e)
-            }
+            LOG.error("Gemini transport failure", exc_info=True)
+            raise GeminiTransportError(str(e)) from e
+
+        if not response or not response.candidates:
+            LOG.error("Gemini returned zero candidates.")
+            raise GeminiEmptyCandidateError("No candidates returned by Gemini.")
+
+        candidate = response.candidates[0]
+
+        has_signature = any(
+            hasattr(p, "thought_signature")
+            for p in candidate.content.parts
+        )
+
+        if has_signature:
+            LOG.info("Gemini 3 Thought Signature captured successfully.")
+
+        return candidate

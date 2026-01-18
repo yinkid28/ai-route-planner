@@ -1,120 +1,224 @@
 import json
 import time
+from enum import Enum
 from lambda_functions.agent_core.llm.gemini_client import GeminiClient
 from lambda_functions.agent_core.tool_orchestrator import ToolOrchestrator
 from shared.logger import LOG
+
+
+class AgentStage(Enum):
+    LLM = "LLM"
+    ROUTING = "ROUTING"
+    SUSTAINABILITY = "SUSTAINABILITY"
+    SYNTHESIS = "SYNTHESIS"
+
+
+class AgentExecutionError(Exception):
+    def __init__(self, stage: AgentStage, original: Exception = None):
+        self.stage = stage
+        self.original = original
+        super().__init__(str(original) if original else stage.value)
+
 
 class TravelAgent:
     def __init__(self, session_id):
         self.llm = GeminiClient()
         self.tools = ToolOrchestrator()
         self.session_id = session_id
-        self.max_iterations = 5 
+        self.max_iterations = 5
+
+    # -------------------------
+    # Public entrypoint
+    # -------------------------
 
     def process_request(self, user_input, history=None):
-        """
-        Reasoning loop for the Global Route Optimizer.
-        Handles Gemini 3 'Thought' parts and multi-turn tool calling.
-        """
         current_history = history or []
 
-        # Add the actual user request
-        current_history.append({"role": "user", "parts": [{"text": user_input}]})
-        
+        current_history.append({
+            "role": "user",
+            "parts": [{"text": user_input}]
+        })
+
         route_data = None
         sustainability_data = None
         final_response_text = ""
-        
-        iteration = 0
-        while iteration < self.max_iterations:
-            iteration += 1
-            LOG.info(f"🔄 Starting iteration {iteration}")
-            
-            # 1. Call Gemini SDK
-            response_dict = self.llm.get_chat_response(current_history)
-            
-            if not response_dict or not response_dict.get("candidate"):
-                LOG.error("No response from Gemini")
-                return {
-                    "agent_response": "The routing engine is unresponsive.", 
-                    "history": current_history,
-                    "route_data": None,
-                    "map_context": None
-                }
 
-            model_content = response_dict["candidate"].content
-            tool_result = response_dict.get("tool_result")
-            tool_name = response_dict.get("tool_name")
-            
-            # Store tool results
-            if tool_result:
-                if tool_name == "get_route":
-                    route_data = tool_result
-                elif tool_name == "analyze_sustainability":
-                    sustainability_data = tool_result
-            
-            # 2. Extract parts (Gemini 3 may return 'text', 'thought', or 'function_call')
-            parts = model_content.parts
-            LOG.info(f"Iteration {iteration}: Received {len(parts)} parts.")
-            
-            # Save the model's full content (including thoughts/signatures) to history
-            current_history.append(model_content)
-            
-            has_tool_call = False
-            iteration_text = ""
+        current_stage = AgentStage.LLM
 
-            for part in parts:
-                # Handle Text
-                if hasattr(part, 'text') and part.text:
-                    iteration_text += part.text
+        try:
+            for iteration in range(1, self.max_iterations + 1):
+                LOG.info(f"🔄 Starting iteration {iteration}")
+
+                current_stage = AgentStage.LLM
+                response_dict = self.llm.get_chat_response(current_history)
+
+                if not response_dict or not hasattr(response_dict, "content") or not response_dict.content:
+                    raise AgentExecutionError(AgentStage.LLM)
                 
-                # Handle Tool Calls
-                if hasattr(part, 'function_call') and part.function_call:
-                    has_tool_call = True
-                    call = part.function_call
-                    LOG.info(f"🔧 Executing tool: {call.name}")
-                    
-                    result = self.tools.execute_tool(call.name, call.args, self.session_id)
-                    
-                    # Pass the tool result back in the next turn
-                    current_history.append({
-                        "role": "user", 
-                        "parts": [{
-                            "function_response": {
-                                "name": call.name,
-                                "response": result or {"status": "error", "message": "Tool timeout"}
-                            }
-                        }]
-                    })
+                model_content = response_dict.content
+                current_history.append(model_content)
 
-            # If the model provided text, accumulate it
-            if iteration_text:
-                final_response_text += iteration_text
-                LOG.info(f"✅ Captured text from iteration {iteration}")
+                has_tool_call = False
+                iteration_text = ""
 
-            # 3. Decide whether to continue or finish
-            if not has_tool_call:
-                LOG.info("🛑 No more tool calls detected. Ending loop.")
-                break
-            else:
-                LOG.info("📤 Tool call processed. Continuing to next turn for synthesis.")
-                continue
+                for part in model_content.parts:
 
-        # 4. SECURE SERIALIZATION (Ensure Pydantic objects are dicts for JSON)
-        serializable_history = []
-        for entry in current_history:
-            if hasattr(entry, "to_dict"):
-                serializable_history.append(entry.to_dict())
-            elif hasattr(entry, "model_dump"):
-                serializable_history.append(entry.model_dump(mode='json'))
-            else:
-                serializable_history.append(entry)
+                    if hasattr(part, "text") and part.text:
+                        iteration_text += part.text
 
-        # 5. Return structured data
+                    if hasattr(part, "function_call") and part.function_call:
+                        has_tool_call = True
+                        call = part.function_call
+
+                        if call.name == "get_route":
+                            current_stage = AgentStage.ROUTING
+                        elif call.name == "analyze_sustainability":
+                            current_stage = AgentStage.SUSTAINABILITY
+                        else:
+                            current_stage = AgentStage.SYNTHESIS
+
+                        LOG.info(f"🔧 Executing tool: {call.name}")
+
+                        result = self.tools.execute_tool(
+                            call.name,
+                            call.args,
+                            self.session_id
+                        )
+
+                        if result is None:
+                            raise AgentExecutionError(current_stage)
+
+                        if call.name == "get_route":
+                            route_data = result
+                        elif call.name == "analyze_sustainability":
+                            sustainability_data = result
+
+                        current_history.append({
+                            "role": "user",
+                            "parts": [{
+                                "function_response": {
+                                    "name": call.name,
+                                    "response": result
+                                }
+                            }]
+                        })
+
+                if iteration_text:
+                    final_response_text += iteration_text
+
+                if not has_tool_call:
+                    LOG.info("🛑 Final synthesis complete.")
+                    current_stage = AgentStage.SYNTHESIS
+                    break
+
+                LOG.info("📤 Tool result added. Continuing synthesis loop.")
+
+            return self._build_success_response(
+                final_response_text,
+                current_history,
+                route_data,
+                sustainability_data
+            )
+
+        except AgentExecutionError as e:
+            LOG.error(f"❌ Agent failed at stage: {e.stage.value}", exc_info=True)
+            return self._build_failure_response(
+                e.stage,
+                current_history,
+                route_data,
+                sustainability_data
+            )
+
+        except Exception as e:
+            LOG.critical("🔥 Unhandled agent failure", exc_info=True)
+            return self._build_failure_response(
+                AgentStage.SYNTHESIS,
+                current_history,
+                route_data,
+                sustainability_data
+            )
+
+    # -------------------------
+    # Response builders
+    # -------------------------
+
+    def _build_success_response(
+        self,
+        final_response_text,
+        history,
+        route_data,
+        sustainability_data
+    ):
+        serializable_history = self._serialize_history(history)
+
         return {
             "agent_response": final_response_text or "Route optimization complete.",
             "history": serializable_history,
             "route_data": route_data,
             "map_context": route_data.get("polyline") if route_data else None,
-            "sustainability_data": sustainability_data
+            "sustainability_data": sustainability_data,
+            "metadata": {
+                "status": "OK"
+            }
         }
+
+    def _build_failure_response(
+        self,
+        stage: AgentStage,
+        history,
+        route_data,
+        sustainability_data
+    ):
+        serializable_history = self._serialize_history(history)
+
+        if stage == AgentStage.LLM:
+            message = (
+                "Route computed successfully, but the reasoning engine is temporarily unavailable."
+                if route_data
+                else "The route planning assistant is temporarily unavailable."
+            )
+
+        elif stage == AgentStage.ROUTING:
+            message = "The routing engine is temporarily unavailable."
+
+        elif stage == AgentStage.SUSTAINABILITY:
+            message = (
+                "Route computed successfully, but sustainability analysis is temporarily unavailable."
+                if route_data
+                else "The route planning assistant is temporarily unavailable."
+            )
+
+        else:
+            message = "The route planning assistant encountered an internal error."
+
+        return {
+            "agent_response": message,
+            "history": serializable_history,
+            "route_data": route_data,
+            "map_context": route_data.get("polyline") if route_data else None,
+            "sustainability_data": sustainability_data,
+            "metadata": {
+                "status": "DEGRADED",
+                "failure_stage": stage.value
+            }
+        }
+
+    # -------------------------
+    # History serialization
+    # -------------------------
+
+    def _serialize_history(self, history):
+        serializable_history = []
+
+        for entry in history:
+            if hasattr(entry, "to_dict"):
+                serializable_history.append(entry.to_dict())
+            elif isinstance(entry, dict):
+                serializable_history.append(entry)
+            else:
+                try:
+                    serializable_history.append(entry.model_dump(mode="json"))
+                except Exception:
+                    serializable_history.append(str(entry))
+
+        return serializable_history
