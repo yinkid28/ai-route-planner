@@ -1,9 +1,8 @@
-/* src/App.css */
-
+/* src/App.css - Updated */
 .App {
-    width: 100%;
-    height: 100vh;
-    background-color: var(--color-bg-primary);
-    color: var(--color-text-primary);
-    overflow: hidden;
-  }
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  /* Remove overflow: hidden to allow scrolling */
+}

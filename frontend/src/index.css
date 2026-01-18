@@ -1,4 +1,4 @@
-/* src/index.css */
+/* src/index.css - Updated */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 @tailwind base;
@@ -18,16 +18,17 @@
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
     width: 100%;
   }
 
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: #0A1628;
+    background-color: #0f172a; /* Changed from #0A1628 to Tailwind's slate-900 */
     color: #FFFFFF;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden; /* Prevent horizontal scroll */
   }
 
   /* Custom Scrollbar */
@@ -37,16 +38,26 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #142037;
+    background: #1e293b; /* slate-800 */
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1A2942;
+    background: #334155; /* slate-700 */
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #243654;
+    background: #475569; /* slate-600 */
+  }
+
+  /* Better text rendering */
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  p {
+    line-height: 1.6;
   }
 }
 
@@ -65,5 +76,46 @@
   .markdown-content ol {
     margin-left: 1.5rem;
     margin-bottom: 0.75rem;
+  }
+
+  /* Responsive container utility */
+  .container-responsive {
+    @apply w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Better button sizes */
+  .btn-sm {
+    @apply px-3 py-1.5 text-sm;
+  }
+
+  .btn-md {
+    @apply px-4 py-2 text-base;
+  }
+
+  .btn-lg {
+    @apply px-6 py-3 text-lg;
+  }
+}
+
+/* Utility classes */
+@layer utilities {
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Better text truncation */
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Smooth transitions */
+  .transition-smooth {
+    @apply transition-all duration-300 ease-in-out;
   }
 }
