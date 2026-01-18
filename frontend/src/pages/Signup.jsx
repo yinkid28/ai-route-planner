@@ -1,19 +1,67 @@
 // src/pages/Signup.jsx
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { jwtDecode } from "jwt-decode";
 import Button from "../components/Common/Button";
 import Input from "../components/Common/Input";
 import Icon from "../components/Common/Icon";
 
+const API_BASE = process.env.REACT_APP_AGENT_API_URL;
+const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID;
+
 function Signup() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState('');
+
+  const handleGoogleAuth = () => {
+    if (!window.google?.accounts?.oauth2) {
+      console.error("Google SDK not loaded.");
+      alert("Google Sign-In is currently unavailable. Please refresh.");
+      return;
+    }
+
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: "email profile openid",
+      callback: async (tokenResponse) => {
+        if (!tokenResponse || !tokenResponse.access_token) {
+          console.error("Failed to authenticate with Google.");
+          return;
+        }
+
+        try {
+          const res = await fetch(`${API_BASE}/auth/google`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ access_token: tokenResponse.access_token }),
+          });
+
+          const result = await res.json();
+
+          if (res.ok && result.token) {
+            const decoded = jwtDecode(result.token);
+            localStorage.setItem("token", `Bearer ${result.token}`);
+            localStorage.setItem("userId", decoded.userId);
+            localStorage.setItem("username", decoded.username || "Google User");
+            
+            navigate("/dashboard");
+          } else {
+            alert(result.message || "Google authentication failed.");
+          }
+        } catch (err) {
+          console.error("Google Auth error:", err);
+          alert("An error occurred during Google Sign-In.");
+        }
+      },
+    });
+
+    client.requestAccessToken();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,7 +86,7 @@ function Signup() {
       const fullUrl = `${API_URL}/auth/signup`;
       console.log("API_URL:", API_URL);
       console.log("Full URL being fetched:", fullUrl);
-      console.log("Payload:", { username, email, password });
+      console.log("Payload:", { email, password });
       
       const response = await fetch(fullUrl, {
         method: 'POST',
@@ -46,7 +94,6 @@ function Signup() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ 
-          username, 
           email, 
           password 
         }),
@@ -109,19 +156,9 @@ function Signup() {
             {/* Signup Form */}
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <Input
-                label="Username"
-                placeholder="Choose a username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                disabled={isLoading}
-                fullWidth
-                required
-              />
-
-              <Input
-                label="Email Address"
+                label="Email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={isLoading}
@@ -168,7 +205,7 @@ function Signup() {
                   variant="primary"
                   size="lg"
                   fullWidth
-                  disabled={isLoading || !username || !email || !password || !confirmPassword}
+                  disabled={isLoading || !email || !password || !confirmPassword}
                   type="submit"
                 >
                   {isLoading ? 'Creating Account...' : 'Sign Up'}
@@ -185,6 +222,7 @@ function Signup() {
               {/* Google Auth */}
               <button
                 type="button"
+                onClick={handleGoogleAuth}
                 className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm sm:text-base font-medium hover:bg-slate-800 transition"
               >
                 <Icon name="google" size={20} />
