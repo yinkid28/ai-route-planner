@@ -11,6 +11,7 @@ const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID;
 
 function Signup() {
   const navigate = useNavigate();
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -69,6 +70,11 @@ function Signup() {
     setSuccess('');
     
     // Validation
+    if (!username.trim()) {
+      setError('Username is required');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -86,7 +92,7 @@ function Signup() {
       const fullUrl = `${API_URL}/auth/signup`;
       console.log("API_URL:", API_URL);
       console.log("Full URL being fetched:", fullUrl);
-      console.log("Payload:", { email, password });
+      console.log("Payload:", { username, email, password });
       
       const response = await fetch(fullUrl, {
         method: 'POST',
@@ -94,6 +100,7 @@ function Signup() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ 
+          username,
           email, 
           password 
         }),
@@ -156,6 +163,17 @@ function Signup() {
             {/* Signup Form */}
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <Input
+                label="Username"
+                type="text"
+                placeholder="Choose a username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                disabled={isLoading}
+                fullWidth
+                required
+              />
+
+              <Input
                 label="Email"
                 type="email"
                 placeholder="Enter your email"
@@ -205,7 +223,7 @@ function Signup() {
                   variant="primary"
                   size="lg"
                   fullWidth
-                  disabled={isLoading || !email || !password || !confirmPassword}
+                  disabled={isLoading || !username || !email || !password || !confirmPassword}
                   type="submit"
                 >
                   {isLoading ? 'Creating Account...' : 'Sign Up'}

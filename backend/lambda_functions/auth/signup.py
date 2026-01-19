@@ -59,15 +59,15 @@ def lambda_handler(event, context):
 
         # 4. Check for Existing User (Username GSI)
         response = users_table.query(
-            IndexName='username-index',
-            KeyConditionExpression=Key('username').eq(username)
+            IndexName='EmailIndex',
+            KeyConditionExpression=Key('email').eq(email)
         )
 
         if response.get('Items'):
             return {
                 "statusCode": 409, 
                 "headers": cors_headers, 
-                "body": json.dumps({"message": "Username already exists"})
+                "body": json.dumps({"message": "Email already registered"})
             }
 
         # 5. Process Signup
