@@ -98,7 +98,7 @@ jobs:
         run: |
           echo "📤 Updating Lambda function code..."
           aws lambda update-function-code \
-              --function-name GlobalRouteOptimizer \
+              --function-name optiroute-backend-AgentCoreFunction-GlzXMwk5CW7E \
               --s3-bucket ai-route-planner-deployments \
               --s3-key function.zip \
               --region eu-west-1
@@ -110,7 +110,7 @@ jobs:
         run: |
           echo "⚙️ Updating function configuration with layer..."
           aws lambda update-function-configuration \
-              --function-name GlobalRouteOptimizer \
+              --function-name optiroute-backend-AgentCoreFunction-GlzXMwk5CW7E \
               --layers ${{ env.LAYER_ARN }} \
               --region eu-west-1
           
@@ -126,7 +126,7 @@ jobs:
         if: success()
         run: |
           echo "🎉 Deployment Successful!"
-          echo "Function: GlobalRouteOptimizer"
+          echo "Function: optiroute-backend-AgentCoreFunction-GlzXMwk5CW7E"
           echo "Layer: ${{ env.LAYER_ARN }}"
           echo "Code Size: ${{ env.CODE_SIZE_MB }}MB"
           echo "Region: eu-west-1"
