@@ -1,62 +1,76 @@
 // src/pages/Dashboard.jsx
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMap, Map } from "@vis.gl/react-google-maps";
-import polyline from "@mapbox/polyline";
 import Icon from "../components/Common/Icon";
 import Button from "../components/Common/Button";
 import Input from "../components/Common/Input";
 import ChatInterface from "../components/Chat/ChatContainer";
-
-const RoutePath = ({ encodedPolyline }) => {
-  const map = useMap();
-
-  useMemo(() => {
-    if (!map || !encodedPolyline) return;
-
-    const path = polyline.decode(encodedPolyline).map(([lat, lng]) => ({ lat, lng }));
-
-    const flightPath = new window.google.maps.Polyline({
-      path,
-      geodesic: true,
-      strokeColor: "#10b981",
-      strokeOpacity: 1,
-      strokeWeight: 4,
-    });
-
-    flightPath.setMap(map);
-
-    const bounds = new window.google.maps.LatLngBounds();
-    path.forEach((coord) => bounds.extend(coord));
-    map.fitBounds(bounds);
-
-    return () => flightPath.setMap(null);
-  }, [map, encodedPolyline]);
-
-  return null;
-};
+import MapContainer from "../components/Map/MapContainer";
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
-  const [mapCenter, setMapCenter] = useState({ lat: 6.5244, lng: 3.3792 });
+  
+  // Route data
   const [activeRoute, setActiveRoute] = useState(null);
   const [ecoMetrics, setEcoMetrics] = useState(null);
+  const [startPoint, setStartPoint] = useState(null);
+  const [endPoint, setEndPoint] = useState(null);
+  const [routeStops, setRouteStops] = useState([]);
+  
+  // Search inputs
   const [startLocation, setStartLocation] = useState("");
   const [destination, setDestination] = useState("");
   const [routeQuery, setRouteQuery] = useState("");
 
+  // Get user's current location on mount (handled by MapContainer)
   useEffect(() => {
-    navigator.geolocation?.getCurrentPosition(
-      (p) => setMapCenter({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => {}
-    );
+    // Map initialization is handled by MapContainer component
   }, []);
 
+  // Handle route data from chat
   const handleRouteUpdate = (data) => {
-    if (data.route_data?.polyline) setActiveRoute(data.route_data.polyline);
-    if (data.route_data) setEcoMetrics(data.route_data);
+    // Store polyline for map
+    if (data.route_data?.polyline) {
+      setActiveRoute(data.route_data.polyline);
+    }
+    
+    // Extract start and end coordinates from polyline
+    if (data.mapContext?.polyline_coords) {
+      const coords = data.mapContext.polyline_coords;
+      if (coords.length > 0) {
+        // First point is start
+        setStartPoint({
+          lat: coords[0][0],
+          lng: coords[0][1],
+        });
+        
+        // Last point is destination
+        setEndPoint({
+          lat: coords[coords.length - 1][0],
+          lng: coords[coords.length - 1][1],
+        });
+      }
+    }
+    
+    // Only show stops if AI included them in the response
+    if (data.route_data?.stops && data.route_data.stops.length > 0) {
+      setRouteStops(
+        data.route_data.stops.map(stop => ({
+          lat: stop.lat,
+          lng: stop.lng,
+        }))
+      );
+    } else {
+      // No stops from AI, keep empty
+      setRouteStops([]);
+    }
+    
+    // Store eco metrics
+    if (data.route_data) {
+      setEcoMetrics(data.route_data);
+    }
   };
 
   const handleFindRoute = () => {
@@ -103,18 +117,16 @@ const Dashboard = () => {
 
       {/* Main Content - Map and Panels */}
       <div className="flex-1 relative">
-        {/* Map Container */}
+        {/* Enhanced Map Container with Markers and Live Tracking */}
         <div className="absolute inset-0">
-          <Map
-            center={mapCenter}
-            defaultZoom={12}
-            mapId="OPT_ROUTE_MAP"
-            disableDefaultUI
-            gestureHandling="greedy"
-            className="w-full h-full"
-          >
-            {activeRoute && <RoutePath encodedPolyline={activeRoute} />}
-          </Map>
+          <MapContainer
+            activeRoute={activeRoute}
+            startLocation={startPoint}
+            endLocation={endPoint}
+            stops={routeStops}
+            isTracking={chatOpen}
+            onMapReady={() => console.log('Map initialized')}
+          />
         </div>
 
         {/* Eco Metrics - Responsive Positioning */}
