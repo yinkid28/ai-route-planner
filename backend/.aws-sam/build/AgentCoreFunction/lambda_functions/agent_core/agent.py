@@ -54,7 +54,7 @@ class TravelAgent:
 
                 if not response_dict or not hasattr(response_dict, "content") or not response_dict.content:
                     raise AgentExecutionError(AgentStage.LLM)
-                
+
                 model_content = response_dict.content
                 current_history.append(model_content)
 
@@ -150,17 +150,52 @@ class TravelAgent:
         sustainability_data
     ):
         serializable_history = self._serialize_history(history)
+        
+        # CLEAN the response - remove any instruction artifacts
+        clean_response = self._clean_response_text(final_response_text)
 
         return {
-            "agent_response": final_response_text or "Route optimization complete.",
+            "agent_response": clean_response or "Route optimization complete.",
             "history": serializable_history,
             "route_data": route_data,
             "map_context": route_data.get("polyline") if route_data else None,
             "sustainability_data": sustainability_data,
+            "full_details": final_response_text,
             "metadata": {
-                "status": "OK"
+                "status": "OK",
+                "has_full_details": bool(final_response_text)
             }
         }
+        
+    def _clean_response_text(self, text):
+        """Remove instruction artifacts and internal reasoning from response"""
+        if not text:
+            return ""
+        
+        # Remove lines that contain instruction keywords
+        lines = text.split('\n')
+        cleaned_lines = []
+        
+        for line in lines:
+            # Skip lines containing instruction artifacts
+            if any(keyword in line.lower() for keyword in [
+                'my reasoning:',
+                'phase 1',
+                'phase 2',
+                'instructions',
+                'wait,',
+                'hmm,',
+                'actually,',
+                'let me',
+                'i\'m thinking',
+                'i will now',
+                'let\'s stick',
+                'looking at the conversation'
+            ]):
+                continue
+            cleaned_lines.append(line)
+        
+        return '\n'.join(cleaned_lines).strip()
 
     def _build_failure_response(
         self,
