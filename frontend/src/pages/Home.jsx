@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode"; 
 import Button from "../components/Common/Button";
 import Icon from "../components/Common/Icon";
+import { authService } from "../services/auth";
 
 // Note: Replace these with your actual env variables
 const API_BASE = process.env.REACT_APP_AGENT_API_URL;
@@ -40,13 +41,18 @@ function Home() {
           const result = await res.json();
 
           if (res.ok && result.token) {
-            // 4. Decode and save the internal JWT
+            // 4. Decode the internal JWT
             const decoded = jwtDecode(result.token);
-            localStorage.setItem("token", `Bearer ${result.token}`);
-            localStorage.setItem("userId", decoded.userId);
-            localStorage.setItem("username", decoded.username || "Google User");
             
-            // 5. Navigate to your app dashboard
+            // 5. Store using authService (uses sessionStorage with correct keys)
+            console.log('Google Auth successful, storing token');
+            authService.setAuth(result.token, decoded.userId);
+            
+            // Also store username if needed
+            sessionStorage.setItem('username', decoded.username || 'Google User');
+            
+            console.log('Navigating to dashboard...');
+            // 6. Navigate to dashboard
             navigate("/dashboard");
           } else {
             alert(result.message || "Google authentication failed.");
