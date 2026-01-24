@@ -73,15 +73,25 @@ jobs:
       - name: Package Function Code
         run: |
           echo "📁 Packaging function code..."
-          zip -q -r function.zip backend/ \
-              -x "*.pyc" \
-              "__pycache__/*" \
-              ".git/*" \
-              ".env" \
-              "venv/*" \
-              "*.egg-info/*" \
-              "tests/*" \
-              "backend/requirements.txt"
+          
+          # Create a clean deployment directory
+          rm -rf deploy_pkg
+          mkdir -p deploy_pkg
+          
+          # Copy backend contents to root of deploy_pkg
+          # This puts lambda_functions, shared, etc. at the root level
+          cp -r backend/* deploy_pkg/
+          
+          # Remove unnecessary files
+          cd deploy_pkg
+          find . -type f -name "*.pyc" -delete
+          find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+          find . -type d -name "tests" -exec rm -rf {} + 2>/dev/null || true
+          find . -type d -name ".git" -exec rm -rf {} + 2>/dev/null || true
+          
+          # Zip from deploy_pkg root so lambda_functions is at root level
+          zip -q -r ../function.zip .
+          cd ..
           
           CODE_SIZE=$(du -h function.zip | cut -f1)
           CODE_SIZE_MB=$(du -b function.zip | awk '{print $1/1024/1024}')
