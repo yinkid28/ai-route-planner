@@ -57,10 +57,8 @@ const Login = () => {
       // Log before navigation for debugging
       console.log('Navigating to dashboard...');
       
-      // Use a small delay to ensure state updates complete
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 100);
+
+      navigate('/dashboard');
 
     } catch (err) {
       console.error('Login error:', err);
