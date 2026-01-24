@@ -6,7 +6,7 @@ import Icon from '../components/Common/Icon';
 
 const Login = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState(''); // Changed from username to email
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -21,6 +21,7 @@ const Login = () => {
       const fullUrl = `${API_URL}/auth/login`;
       console.log("API_URL:", API_URL);
       console.log("Full URL being fetched:", fullUrl);
+
       const response = await fetch(fullUrl, {
         method: 'POST',
         headers: {
@@ -31,21 +32,36 @@ const Login = () => {
 
       const data = await response.json();
 
-      if (!response.ok) {
-        setError(data.message || 'Login failed. Please try again.');
+      // Check if response is ok AND has token
+      if (!response.ok || !data.token) {
+        const errorMsg = data.message || 'Login failed. Please try again.';
+        console.error('Login failed:', errorMsg);
+        setError(errorMsg);
         setIsLoading(false);
         return;
       }
 
       // Store token/auth data
-      if (data.token) {
-        sessionStorage.setItem('authToken', data.token);
+      console.log('Login successful, storing token');
+      sessionStorage.setItem('authToken', data.token);
+      
+      // Store userId if available
+      if (data.userId) {
         sessionStorage.setItem('userId', data.userId);
-        console.log('Login successful, token stored');
       }
 
-      // Redirect to dashboard on success
-      navigate('/dashboard');
+      // Ensure loading state is cleared before navigation
+      setIsLoading(false);
+      setError('');
+
+      // Log before navigation for debugging
+      console.log('Navigating to dashboard...');
+      
+      // Use a small delay to ensure state updates complete
+      setTimeout(() => {
+        navigate('/dashboard');
+      }, 100);
+
     } catch (err) {
       console.error('Login error:', err);
       setError('Unable to connect to server. Please try again.');
