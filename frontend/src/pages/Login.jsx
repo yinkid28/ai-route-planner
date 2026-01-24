@@ -50,14 +50,8 @@ const Login = () => {
         sessionStorage.setItem('userId', data.userId);
       }
 
-      // Ensure loading state is cleared before navigation
-      setIsLoading(false);
-      setError('');
-
-      // Log before navigation for debugging
+      // Navigate to dashboard
       console.log('Navigating to dashboard...');
-      
-
       navigate('/dashboard');
 
     } catch (err) {
