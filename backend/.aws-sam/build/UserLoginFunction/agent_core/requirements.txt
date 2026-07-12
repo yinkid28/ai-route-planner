@@ -1,4 +1,0 @@
-google-generativeai
-boto3
-pyjwt
-# Add any other agent dependencies here

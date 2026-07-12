@@ -1,7 +1,0 @@
-{
-  "function_name": "GlobalRouteOptimizer",
-  "runtime": "python3.11",
-  "memory": 512,
-  "timeout": 30,
-  "layers": ["arn:aws:lambda:region:acc:layer:optimizer-layer:1"]
-}

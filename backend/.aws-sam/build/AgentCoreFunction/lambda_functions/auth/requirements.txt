@@ -1,4 +1,0 @@
-bcrypt
-pyjwt
-requests
-sockets
