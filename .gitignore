@@ -12,6 +12,13 @@ env/
 .env
 python-layer/
 
+# AWS SAM build artifacts (never commit — contains build output + vendored deps + secrets)
+.aws-sam/
+
+# SAM deploy config holds secrets — track samconfig.toml.example instead
+backend/samconfig.toml
+samconfig.toml
+
 # Python
 __pycache__/
 *.py[cod]

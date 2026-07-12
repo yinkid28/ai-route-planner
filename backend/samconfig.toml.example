@@ -1,0 +1,12 @@
+version = 0.1
+[default.deploy.parameters]
+stack_name = "optiroute-backend"
+resolve_s3 = true
+s3_prefix = "optiroute-backend"
+region = "eu-west-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+# Copy this file to samconfig.toml and fill in real values.
+# samconfig.toml is gitignored so secrets never get committed.
+parameter_overrides = "SecretKey=\"<SECRET_KEY>\" GoogleClientId=\"<GOOGLE_CLIENT_ID>\" GeminiApiKey=\"<GEMINI_API_KEY>\" GoogleMapsApiKey=\"<GOOGLE_MAPS_API_KEY>\""
+image_repositories = []
