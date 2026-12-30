@@ -9,7 +9,9 @@ from boto3.dynamodb.conditions import Key
 dynamodb = boto3.resource('dynamodb')
 users_table = dynamodb.Table('OptiRoute_Users')
 
-SECRET_KEY = os.environ.get('SECRET_KEY', 'your-fallback-secret')
+# Fail closed: no insecure fallback. A missing SECRET_KEY must not degrade into
+# signing tokens with a publicly known default.
+SECRET_KEY = os.environ.get('SECRET_KEY')
 
 def lambda_handler(event, context):
     cors_headers = {
@@ -20,6 +22,10 @@ def lambda_handler(event, context):
 
     if event.get('httpMethod') == 'OPTIONS':
         return {"statusCode": 200, "headers": cors_headers, "body": json.dumps({"message": "OK"})}
+
+    if not SECRET_KEY:
+        print("SECRET_KEY is not configured")
+        return {"statusCode": 500, "headers": cors_headers, "body": json.dumps({"message": "Server configuration error"})}
 
     try:
         body = json.loads(event.get("body", "{}"))
@@ -64,5 +70,5 @@ def lambda_handler(event, context):
             return {"statusCode": 401, "headers": cors_headers, "body": json.dumps({"message": "Invalid credentials"})}
 
     except Exception as e:
-        print(f"Login error: {str(e)}")  # Added logging
-        return {"statusCode": 500, "headers": cors_headers, "body": json.dumps({"message": str(e)})}
+        print(f"Login error: {str(e)}")  # Log detail server-side only
+        return {"statusCode": 500, "headers": cors_headers, "body": json.dumps({"message": "Internal Server Error"})}

@@ -14,3 +14,4 @@ bcrypt
 pyjwt
 requests
 sockets
+google-auth>=2.35.0          # Verifies Google ID tokens (aud/iss/signature) in auth.google_auth

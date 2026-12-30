@@ -11,8 +11,9 @@ from boto3.dynamodb.conditions import Key
 dynamodb = boto3.resource('dynamodb')
 users_table = dynamodb.Table('OptiRoute_Users') 
 
-# Get secret key from environment (set in template.yaml)
-SECRET_KEY = os.environ.get('SECRET_KEY', 'your-fallback-secret')
+# Get secret key from environment (set in template.yaml). Fail closed: no insecure
+# fallback — a missing SECRET_KEY must not degrade into a publicly known default.
+SECRET_KEY = os.environ.get('SECRET_KEY')
 
 def lambda_handler(event, context):
     cors_headers = {
@@ -24,6 +25,10 @@ def lambda_handler(event, context):
     # Handle Preflight Requests
     if event.get('httpMethod') == 'OPTIONS':
         return {"statusCode": 200, "headers": cors_headers, "body": json.dumps({"message": "OK"})}
+
+    if not SECRET_KEY:
+        print("SECRET_KEY is not configured")
+        return {"statusCode": 500, "headers": cors_headers, "body": json.dumps({"message": "Server configuration error"})}
 
     try:
         # 1. Safety Check: Is there a body?
@@ -103,10 +108,10 @@ def lambda_handler(event, context):
         }
 
     except Exception as e:
-        # Log the actual error to CloudWatch
+        # Log the actual error to CloudWatch; never return internals to the client.
         print(f"Error during signup: {str(e)}")
         return {
-            "statusCode": 500, 
-            "headers": cors_headers, 
-            "body": json.dumps({"message": "Internal Server Error", "details": str(e)})
+            "statusCode": 500,
+            "headers": cors_headers,
+            "body": json.dumps({"message": "Internal Server Error"})
         }

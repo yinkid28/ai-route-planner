@@ -2,3 +2,4 @@ bcrypt
 pyjwt
 requests
 sockets
+google-auth>=2.35.0

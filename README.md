@@ -65,11 +65,11 @@ Creates an optimized build in the `build/` folder. This is what gets deployed.
 
 ### Deploy to AWS
 
-Before deploying, set environment variables in your `.env`:
+Before deploying, copy `frontend/.env.example` to `frontend/.env` and fill in:
 ```
-REACT_APP_API_URL=https://your-lambda-api-url.amazonaws.com
-REACT_APP_GOOGLE_MAPS_KEY=...
-REACT_APP_GEMINI_KEY=...
+REACT_APP_AGENT_API_URL=https://your-api-id.execute-api.eu-west-1.amazonaws.com/Prod
+REACT_APP_GOOGLE_CLIENT_ID=your-oauth-client-id.apps.googleusercontent.com
+REACT_APP_GOOGLE_MAPS_API_KEY=your-referrer-restricted-maps-browser-key
 ```
 
 Then deploy:
@@ -141,12 +141,14 @@ Tests cover:
 
 ## Environment Variables
 
-Create a `.env` file in the root:
+Copy the example env files and fill them in (both are gitignored):
 ```
-REACT_APP_API_URL=http://localhost:3001
-REACT_APP_GOOGLE_MAPS_KEY=your_google_maps_key
-REACT_APP_GEMINI_KEY=your_gemini_key
+cp frontend/.env.example frontend/.env   # REACT_APP_* — safe-to-expose values only
+cp backend/.env.example  backend/.env    # SECRET_KEY, GEMINI_API_KEY, etc. (local runs)
 ```
+The frontend reads `REACT_APP_AGENT_API_URL`, `REACT_APP_GOOGLE_CLIENT_ID`, and
+`REACT_APP_GOOGLE_MAPS_API_KEY`. For AWS deploys, backend secrets come from
+`backend/samconfig.toml` (copied from `samconfig.toml.example`), not `.env`.
 
 Note: `REACT_APP_` prefix is required for Create React App to expose variables to the browser.
 
