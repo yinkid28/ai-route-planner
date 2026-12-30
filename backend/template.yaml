@@ -5,14 +5,18 @@ Description: OptiRoute AI Backend - Travel Assistant with Persistent Chat
 Parameters:
   SecretKey:
     Type: String
+    NoEcho: true
+    Description: HS256 signing key for session JWTs
   GoogleClientId:
     Type: String
-    Description: Google OAuth Client ID
+    Description: Google OAuth Client ID (public identifier, not a secret)
   GeminiApiKey:
     Type: String
+    NoEcho: true
     Description: API Key for Google Gemini
   GoogleMapsApiKey:
     Type: String
+    NoEcho: true
     Description: API Key for Google Maps Routes API
 
 Globals:

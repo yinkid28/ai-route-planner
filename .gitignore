@@ -9,15 +9,24 @@ lerna-debug.log*
 # Environments
 .venv/
 env/
-.env
 python-layer/
 
 # AWS SAM build artifacts (never commit — contains build output + vendored deps + secrets)
 .aws-sam/
 
 # SAM deploy config holds secrets — track samconfig.toml.example instead
-backend/samconfig.toml
 samconfig.toml
+
+# Empty config stubs that are obvious secret destinations — keep real values out of git.
+# (The app reads secrets from env vars; these are untracked so a future fill can't leak.)
+config/aws_config.json
+config/google_maps_config.json
+config/app_config.json
+frontend/src/config/maps.config.js
+frontend/src/config/api.config.js
+
+# Security review references the leaked secret & recovery steps — keep local
+SECURITY_REVIEW.md
 
 # Python
 __pycache__/

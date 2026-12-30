@@ -1,15 +1,35 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { jwtDecode } from 'jwt-decode';
 import Button from '../components/Common/Button';
 import Input from '../components/Common/Input';
 import Icon from '../components/Common/Icon';
+import { authService } from '../services/auth';
+import { renderGoogleButton } from '../services/googleAuth';
 
 const Login = () => {
   const navigate = useNavigate();
+  const googleBtnRef = useRef(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    renderGoogleButton(
+      googleBtnRef.current,
+      (token) => {
+        const decoded = jwtDecode(token);
+        authService.setAuth(token, decoded.userId);
+        sessionStorage.setItem('username', decoded.username || 'Google User');
+        navigate('/dashboard');
+      },
+      (err) => {
+        console.error('Google Auth error:', err);
+        setError(err.message);
+      }
+    );
+  }, [navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -133,14 +153,8 @@ const Login = () => {
                 <div className="flex-1 h-px bg-slate-700" />
               </div>
 
-              {/* Google Auth */}
-              <button
-                type="button"
-                className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm sm:text-base font-medium hover:bg-slate-800 transition"
-              >
-                <Icon name="google" size={20} />
-                Continue with Google
-              </button>
+              {/* Google Sign-In (official GIS button, ID-token flow) */}
+              <div ref={googleBtnRef} className="w-full flex justify-center" />
             </form>
 
             {/* Footer */}
