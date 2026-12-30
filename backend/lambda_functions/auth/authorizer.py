@@ -2,11 +2,17 @@ import json
 import jwt
 import os
 
-# Ensure this matches the SECRET_KEY in your Signup/Login functions
+# Must match the SECRET_KEY used by the Signup/Login/Google functions.
 SECRET_KEY = os.environ.get("SECRET_KEY")
 
 def lambda_handler(event, context):
-    # API Gateway passes the token in 'authorizationToken' for TOKEN type 
+    # Fail closed: if the verifier has no key, reject everything rather than
+    # risk verifying against a default that disagrees with the signer.
+    if not SECRET_KEY:
+        print("SECRET_KEY is not configured")
+        raise Exception("Unauthorized")
+
+    # API Gateway passes the token in 'authorizationToken' for TOKEN type
     # or 'headers' for REQUEST type. This code handles both.
     token = event.get("authorizationToken") or event.get("headers", {}).get("Authorization", "")
     token = token.replace("Bearer ", "")

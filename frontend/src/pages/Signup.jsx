@@ -1,16 +1,16 @@
 // src/pages/Signup.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import Button from "../components/Common/Button";
 import Input from "../components/Common/Input";
 import Icon from "../components/Common/Icon";
-
-const API_BASE = process.env.REACT_APP_AGENT_API_URL;
-const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID;
+import { authService } from "../services/auth";
+import { renderGoogleButton } from "../services/googleAuth";
 
 function Signup() {
   const navigate = useNavigate();
+  const googleBtnRef = useRef(null);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,50 +19,21 @@ function Signup() {
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState('');
 
-  const handleGoogleAuth = () => {
-    if (!window.google?.accounts?.oauth2) {
-      console.error("Google SDK not loaded.");
-      alert("Google Sign-In is currently unavailable. Please refresh.");
-      return;
-    }
-
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: "email profile openid",
-      callback: async (tokenResponse) => {
-        if (!tokenResponse || !tokenResponse.access_token) {
-          console.error("Failed to authenticate with Google.");
-          return;
-        }
-
-        try {
-          const res = await fetch(`${API_BASE}/auth/google`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ access_token: tokenResponse.access_token }),
-          });
-
-          const result = await res.json();
-
-          if (res.ok && result.token) {
-            const decoded = jwtDecode(result.token);
-            localStorage.setItem("token", `Bearer ${result.token}`);
-            localStorage.setItem("userId", decoded.userId);
-            localStorage.setItem("username", decoded.username || "Google User");
-            
-            navigate("/dashboard");
-          } else {
-            alert(result.message || "Google authentication failed.");
-          }
-        } catch (err) {
-          console.error("Google Auth error:", err);
-          alert("An error occurred during Google Sign-In.");
-        }
+  useEffect(() => {
+    renderGoogleButton(
+      googleBtnRef.current,
+      (token) => {
+        const decoded = jwtDecode(token);
+        authService.setAuth(token, decoded.userId);
+        sessionStorage.setItem("username", decoded.username || "Google User");
+        navigate("/dashboard");
       },
-    });
-
-    client.requestAccessToken();
-  };
+      (err) => {
+        console.error("Google Auth error:", err);
+        setError(err.message);
+      }
+    );
+  }, [navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -237,15 +208,8 @@ function Signup() {
                 <div className="flex-1 h-px bg-slate-700" />
               </div>
 
-              {/* Google Auth */}
-              <button
-                type="button"
-                onClick={handleGoogleAuth}
-                className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm sm:text-base font-medium hover:bg-slate-800 transition"
-              >
-                <Icon name="google" size={20} />
-                Continue with Google
-              </button>
+              {/* Google Sign-In (official GIS button, ID-token flow) */}
+              <div ref={googleBtnRef} className="w-full flex justify-center" />
             </form>
 
             {/* Terms & Privacy */}
