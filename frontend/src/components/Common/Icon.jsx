@@ -14,12 +14,18 @@ import {
   faClock, faCalendarDays, faCamera, faImage,
   faMessage, faMagnifyingGlassPlus, faMagnifyingGlassMinus,
   faLayerGroup, faStar, faEye, faEyeSlash,
-  faRotateRight, faSpinner
+  faRotateRight, faSpinner, faRobot,
+  faHouse, faBriefcase, faMapPin
 } from '@fortawesome/free-solid-svg-icons';
 
 // Mapping your exact existing names to FontAwesome icons
 const iconMap = {
   navigation: faPaperPlane,
+  bot: faRobot,
+  robot: faRobot,
+  home: faHouse,
+  briefcase: faBriefcase,
+  'map-pin': faMapPin,
   location: faLocationDot,
   leaf: faLeaf,
   map: faMap,
