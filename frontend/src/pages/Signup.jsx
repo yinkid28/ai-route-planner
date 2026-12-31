@@ -2,11 +2,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
-import Button from "../components/Common/Button";
-import Input from "../components/Common/Input";
-import Icon from "../components/Common/Icon";
 import { authService } from "../services/auth";
 import { renderGoogleButton } from "../services/googleAuth";
+import { isValidEmail, getPasswordError, friendlyAuthError } from "../utils/validators";
+import AuthLayout, { AUTH_INPUT, AUTH_BTN } from "../components/Auth/AuthLayout";
 
 function Signup() {
   const navigate = useNavigate();
@@ -30,7 +29,7 @@ function Signup() {
       },
       (err) => {
         console.error("Google Auth error:", err);
-        setError(err.message);
+        setError(friendlyAuthError(err));
       }
     );
   }, [navigate]);
@@ -39,206 +38,124 @@ function Signup() {
     e.preventDefault();
     setError('');
     setSuccess('');
-    
-    // Validation
-    if (!username.trim()) {
-      setError('Username is required');
-      return;
-    }
 
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
+    const trimmedUsername = username.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedUsername) {
+      setError('Username is required.');
       return;
     }
-    
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (!isValidEmail(trimmedEmail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    const pwError = getPasswordError(password);
+    if (pwError) {
+      setError(pwError);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
       return;
     }
 
     setIsLoading(true);
-
     try {
       const API_URL = process.env.REACT_APP_AGENT_API_URL;
-      const fullUrl = `${API_URL}/auth/signup`;
-      console.log("API_URL:", API_URL);
-      console.log("Full URL being fetched:", fullUrl);
-      console.log("Payload:", { username, email, password });
-      
-      const response = await fetch(fullUrl, {
+      const response = await fetch(`${API_URL}/auth/signup`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          username,
-          email, 
-          password 
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: trimmedUsername, email: trimmedEmail, password }),
       });
-
-      const data = await response.json();
-      console.log("Response data:", data);
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.message || data.error || 'Signup failed. Please try again.');
+        setError(friendlyAuthError(new Error(data.message || data.error || ''), 'signup'));
         setIsLoading(false);
         return;
       }
 
-      // Success
-      setSuccess('Account created successfully! Redirecting to login...');
-      
-      // Store token if provided
-      if (data.token) {
-        sessionStorage.setItem('authToken', data.token);
-      }
-      
-      // Redirect to login after 2 seconds
-      setTimeout(() => {
-        navigate('/login');
-      }, 2000);
-
+      setSuccess('Account created! Redirecting to sign in…');
+      if (data.token) sessionStorage.setItem('authToken', data.token);
+      setTimeout(() => navigate('/login'), 1800);
     } catch (err) {
       console.error("Signup error:", err);
-      setError('Unable to connect to server. Please try again.');
+      setError(friendlyAuthError(err, 'signup'));
       setIsLoading(false);
     }
   };
 
+  const headerRight = (
+    <p className="text-sm text-[#6B655A]">
+      Have an account?{' '}
+      <button
+        onClick={() => navigate('/login')}
+        className="underline underline-offset-4 decoration-[#C0B8A8] hover:decoration-[#17150F] text-[#17150F] font-medium"
+      >
+        Sign in
+      </button>
+    </p>
+  );
+
   return (
-    <div className="fixed inset-0 bg-gradient-to-b from-slate-950 to-slate-900 overflow-y-auto">
-      <div className="min-h-full flex items-center justify-center p-4">
-        <div className="w-full max-w-md mx-auto py-8">
-          <div className="flex flex-col gap-6">
-            
-            {/* Logo & Branding */}
-            <div className="flex flex-col items-center gap-3 text-center">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-emerald-500 bg-emerald-500/10 flex items-center justify-center shadow-[0_0_40px_rgba(16,185,129,0.35)]">
-                <Icon
-                  name="navigation"
-                  size={32}
-                  className="animate-spin-slow"
-                />
-              </div>
+    <AuthLayout
+      panelTitle={<>Start planning<br />smarter.</>}
+      panelText="Create a free account and let OptiRoute weigh time, cost, and emissions for every trip you take."
+      headerRight={headerRight}
+    >
+      <p className="text-xs tracking-[0.28em] uppercase text-[#A8411F] mb-5">Create account</p>
+      <h1 className="font-display text-6xl leading-[0.92] mb-4">Get started.</h1>
+      <p className="text-[#6B655A] mb-10">Join OptiRoute to plan smarter, greener routes.</p>
 
-              <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                Create Account
-              </h1>
-
-              <p className="text-sm sm:text-base text-slate-400 max-w-sm">
-                Join OptiRoute AI to plan smarter, eco-friendly routes
-              </p>
-            </div>
-
-            {/* Signup Form */}
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <Input
-                label="Username"
-                type="text"
-                placeholder="Choose a username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                disabled={isLoading}
-                fullWidth
-                required
-              />
-
-              <Input
-                label="Email"
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading}
-                fullWidth
-                required
-              />
-
-              <Input
-                label="Password"
-                type="password"
-                placeholder="•••••••• (min 6 characters)"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
-                fullWidth
-                required
-              />
-
-              <Input
-                label="Confirm Password"
-                type="password"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={isLoading}
-                fullWidth
-                required
-              />
-
-              {error && (
-                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
-                  {error}
-                </div>
-              )}
-
-              {success && (
-                <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm">
-                  {success}
-                </div>
-              )}
-
-              <div className="pt-2">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  disabled={isLoading || !username || !email || !password || !confirmPassword}
-                  type="submit"
-                >
-                  {isLoading ? 'Creating Account...' : 'Sign Up'}
-                </Button>
-              </div>
-
-              {/* Divider */}
-              <div className="flex items-center gap-3 my-1">
-                <div className="flex-1 h-px bg-slate-700" />
-                <span className="text-xs text-slate-400">OR</span>
-                <div className="flex-1 h-px bg-slate-700" />
-              </div>
-
-              {/* Google Sign-In (official GIS button, ID-token flow) */}
-              <div ref={googleBtnRef} className="w-full flex justify-center" />
-            </form>
-
-            {/* Terms & Privacy */}
-            <p className="text-xs text-slate-500 text-center px-4">
-              By signing up, you agree to our{" "}
-              <button className="text-emerald-400 hover:text-emerald-300 transition">
-                Terms of Service
-              </button>{" "}
-              and{" "}
-              <button className="text-emerald-400 hover:text-emerald-300 transition">
-                Privacy Policy
-              </button>
-            </p>
-
-            {/* Footer */}
-            <div className="text-center text-sm text-slate-400 pt-2">
-              Already have an account?{" "}
-              <button
-                onClick={() => navigate("/login")}
-                className="text-emerald-400 hover:text-emerald-300 font-medium transition"
-                disabled={isLoading}
-              >
-                Sign In
-              </button>
-            </div>
-          </div>
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+        <div>
+          <label className="block text-xs uppercase tracking-[0.15em] text-[#6B655A] mb-2">Username</label>
+          <input type="text" value={username} onChange={(e) => setUsername(e.target.value)}
+                 disabled={isLoading} placeholder="Choose a username" className={AUTH_INPUT} />
         </div>
+        <div>
+          <label className="block text-xs uppercase tracking-[0.15em] text-[#6B655A] mb-2">Email</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                 disabled={isLoading} placeholder="you@example.com" className={AUTH_INPUT} />
+        </div>
+        <div>
+          <label className="block text-xs uppercase tracking-[0.15em] text-[#6B655A] mb-2">Password</label>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                 disabled={isLoading} placeholder="At least 8 characters" className={AUTH_INPUT} />
+        </div>
+        <div>
+          <label className="block text-xs uppercase tracking-[0.15em] text-[#6B655A] mb-2">Confirm password</label>
+          <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+                 disabled={isLoading} placeholder="Re-enter your password" className={AUTH_INPUT} />
+        </div>
+
+        {error && <p className="text-sm text-[#B42318]">{error}</p>}
+        {success && <p className="text-sm text-[#1E7A4B]">{success}</p>}
+
+        <button
+          type="submit"
+          disabled={isLoading || !username || !email || !password || !confirmPassword}
+          className={`mt-1 ${AUTH_BTN}`}
+        >
+          {isLoading ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+
+      <p className="text-xs text-[#8A8373] mt-5 leading-relaxed">
+        By creating an account you agree to our{' '}
+        <button type="button" onClick={() => navigate('/terms')} className="text-[#A8411F] hover:underline underline-offset-4">Terms of Service</button>{' '}
+        and{' '}
+        <button type="button" onClick={() => navigate('/privacy')} className="text-[#A8411F] hover:underline underline-offset-4">Privacy Policy</button>.
+      </p>
+
+      <div className="flex items-center gap-4 my-8">
+        <div className="h-px flex-1 bg-[#D6CFC2]" />
+        <span className="text-xs uppercase tracking-[0.15em] text-[#A8A192]">or</span>
+        <div className="h-px flex-1 bg-[#D6CFC2]" />
       </div>
-    </div>
+
+      <div ref={googleBtnRef} className="flex justify-center" />
+    </AuthLayout>
   );
 }
 

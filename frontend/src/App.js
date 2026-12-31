@@ -16,6 +16,9 @@ import SavedLocations from "./pages/SavedLocations";
 import AccountCredits from "./pages/AccountCredits";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup"; // ✅ ADD THIS
+import ForgotPassword from "./pages/ForgotPassword";
+import Terms from "./pages/Terms";
+import Privacy from "./pages/Privacy";
 
 function App() {
   return (
@@ -29,6 +32,11 @@ function App() {
             {/* Auth */}
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} /> {/* ✅ SIGN UP */}
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+
+            {/* Legal */}
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
 
             {/* Main App */}
             <Route element={<ProtectedRoute />}>

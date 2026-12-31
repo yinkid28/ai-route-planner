@@ -63,6 +63,9 @@ bower_components
 # node-waf configuration
 .lock-wscript
 
+# CRA production build output
+frontend/build/
+
 # Compiled binary addons (https://nodejs.org/api/addons.html)
 build/Release
 
