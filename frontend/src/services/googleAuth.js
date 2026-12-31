@@ -46,11 +46,21 @@ async function exchangeCredential(credential) {
  * @param {(token: string) => void} onToken - called with our session JWT
  * @param {(err: Error) => void} [onError]
  */
+// GIS must be initialize()d exactly once per page load. Each page just re-renders
+// the button and swaps in its own success/error handlers via these module refs.
+let gisInitialized = false;
+let currentOnToken = null;
+let currentOnError = null;
+
 export async function renderGoogleButton(container, onToken, onError) {
   if (!GOOGLE_CLIENT_ID) {
     onError?.(new Error("Google Client ID is not configured (REACT_APP_GOOGLE_CLIENT_ID)."));
     return;
   }
+
+  // Latest caller's handlers win (matches GIS's single-instance model).
+  currentOnToken = onToken;
+  currentOnError = onError;
 
   let googleId;
   try {
@@ -60,20 +70,23 @@ export async function renderGoogleButton(container, onToken, onError) {
     return;
   }
 
-  googleId.initialize({
-    client_id: GOOGLE_CLIENT_ID,
-    callback: async (response) => {
-      if (!response?.credential) {
-        onError?.(new Error("No Google credential returned."));
-        return;
-      }
-      try {
-        onToken(await exchangeCredential(response.credential));
-      } catch (err) {
-        onError?.(err);
-      }
-    },
-  });
+  if (!gisInitialized) {
+    googleId.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: async (response) => {
+        if (!response?.credential) {
+          currentOnError?.(new Error("No Google credential returned."));
+          return;
+        }
+        try {
+          currentOnToken?.(await exchangeCredential(response.credential));
+        } catch (err) {
+          currentOnError?.(err);
+        }
+      },
+    });
+    gisInitialized = true;
+  }
 
   if (container) {
     googleId.renderButton(container, {

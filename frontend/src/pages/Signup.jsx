@@ -7,6 +7,7 @@ import Input from "../components/Common/Input";
 import Icon from "../components/Common/Icon";
 import { authService } from "../services/auth";
 import { renderGoogleButton } from "../services/googleAuth";
+import { isValidEmail, getPasswordError, friendlyAuthError } from "../utils/validators";
 
 function Signup() {
   const navigate = useNavigate();
@@ -41,18 +42,23 @@ function Signup() {
     setSuccess('');
     
     // Validation
-    if (!username.trim()) {
-      setError('Username is required');
+    const trimmedUsername = username.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedUsername) {
+      setError('Username is required.');
       return;
     }
-
+    if (!isValidEmail(trimmedEmail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    const pwError = getPasswordError(password);
+    if (pwError) {
+      setError(pwError);
+      return;
+    }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-    
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+      setError('Passwords do not match.');
       return;
     }
 
@@ -60,28 +66,21 @@ function Signup() {
 
     try {
       const API_URL = process.env.REACT_APP_AGENT_API_URL;
-      const fullUrl = `${API_URL}/auth/signup`;
-      console.log("API_URL:", API_URL);
-      console.log("Full URL being fetched:", fullUrl);
-      console.log("Payload:", { username, email, password });
-      
-      const response = await fetch(fullUrl, {
+      // Note: never log passwords.
+      const response = await fetch(`${API_URL}/auth/signup`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          username,
-          email, 
-          password 
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: trimmedUsername,
+          email: trimmedEmail,
+          password,
         }),
       });
 
-      const data = await response.json();
-      console.log("Response data:", data);
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.message || data.error || 'Signup failed. Please try again.');
+        setError(friendlyAuthError(new Error(data.message || data.error || ''), 'signup'));
         setIsLoading(false);
         return;
       }
@@ -101,7 +100,7 @@ function Signup() {
 
     } catch (err) {
       console.error("Signup error:", err);
-      setError('Unable to connect to server. Please try again.');
+      setError(friendlyAuthError(err, 'signup'));
       setIsLoading(false);
     }
   };
@@ -132,7 +131,7 @@ function Signup() {
             </div>
 
             {/* Signup Form */}
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
               <Input
                 label="Username"
                 type="text"
@@ -215,11 +214,19 @@ function Signup() {
             {/* Terms & Privacy */}
             <p className="text-xs text-slate-500 text-center px-4">
               By signing up, you agree to our{" "}
-              <button className="text-emerald-400 hover:text-emerald-300 transition">
+              <button
+                type="button"
+                onClick={() => navigate("/terms")}
+                className="text-emerald-400 hover:text-emerald-300 transition"
+              >
                 Terms of Service
               </button>{" "}
               and{" "}
-              <button className="text-emerald-400 hover:text-emerald-300 transition">
+              <button
+                type="button"
+                onClick={() => navigate("/privacy")}
+                className="text-emerald-400 hover:text-emerald-300 transition"
+              >
                 Privacy Policy
               </button>
             </p>

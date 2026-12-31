@@ -1,14 +1,16 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import Button from "../components/Common/Button";
 import Icon from "../components/Common/Icon";
 import { authService } from "../services/auth";
 import { renderGoogleButton } from "../services/googleAuth";
+import { friendlyAuthError } from "../utils/validators";
 
 function Home() {
   const navigate = useNavigate();
   const googleBtnRef = useRef(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     renderGoogleButton(
@@ -22,7 +24,7 @@ function Home() {
       },
       (err) => {
         console.error("Google Auth error:", err);
-        alert(err.message);
+        setError(friendlyAuthError(err));
       }
     );
   }, [navigate]);
@@ -77,6 +79,12 @@ function Home() {
 
             {/* Google Sign-In (official GIS button, ID-token flow) */}
             <div ref={googleBtnRef} className="w-full flex justify-center" />
+
+            {error && (
+              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm text-center">
+                {error}
+              </div>
+            )}
           </div>
 
           <button
